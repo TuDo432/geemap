@@ -7,13 +7,12 @@
 <link rel="stylesheet" href="/static/css/base.css?v=3">
 <link rel="stylesheet" href="/static/css/cover.css?v=2">
 <link rel="stylesheet" href="/static/css/layout.css?v=2">
-<link rel="stylesheet" href="/static/css/map.css?v=10">
+<link rel="stylesheet" href="/static/css/map.css?v=12">
 <link rel="stylesheet" href="/static/css/tables.css?v=1">
 <link rel="stylesheet" href="/static/css/stats.css?v=2">
 <link rel="stylesheet" href="/static/css/series.css?v=1">
 <link rel="stylesheet" href="/static/css/tools.css?v=2">
 <link rel="stylesheet" href="/static/css/auto.css?v=2">
-<link rel="stylesheet" href="/static/css/auth.css?v=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
@@ -153,7 +152,7 @@
       </div>
      </details>
 
-     <!-- NHÓM 2: thống kê toàn thành phố (id giữ nguyên cho map.js) -->
+     <!-- NHÓM 2: thống kê toàn thành phố (id giữ nguyên cho map.js; chú giải đã chuyển sang thẻ nổi #mapLegend) -->
      <details class="fold" id="f-stat">
       <summary>📊 Thống kê toàn thành phố</summary>
       <div class="fold-body">
@@ -165,7 +164,7 @@
          <div><span class="st-l">Lớn nhất</span><span class="st-v" id="mx"></span></div>
         </div>
         <div class="st-pix"><span class="st-l">Số pixel hợp lệ</span><span class="st-v" id="n"></span></div>
-        <div id="moran"></div><div id="legend"></div><div id="lg"><span id="l0"></span><span id="l1"></span></div><div id="chips"></div>
+        <div id="moran"></div>
        </div></div>
        <div class="hint" id="statHint">Bấm “Hiển thị bản đồ” để nạp số liệu.</div>
       </div>
@@ -181,8 +180,8 @@
       </div>
      </div>
 
-     <!-- NHÓM 4: tuỳ chọn 3D -->
-     <details class="fold" id="f-3d">
+     <!-- NHÓM 4: tuỳ chọn 3D (chỉ hiện khi bật 3D: CSS #v-map:not(.v3d) #f-3d, class v3d do setView() ở map3d.js đặt) -->
+     <details class="fold only3d" id="f-3d">
       <summary>🧊 Hiển thị 3D</summary>
       <div class="fold-body"><div id="p3d">
        <label>Cột nổi theo
@@ -211,6 +210,9 @@
      <details class="fold" id="f-data">
       <summary>📋 Bảng dữ liệu</summary>
       <div class="fold-body">
+       <!-- #dataBox: ở bảng điều khiển là khối thường; khi bấm "Phóng to" (class .big) phủ lên màn hình bản đồ -->
+       <div id="dataBox">
+       <div class="dt-head"><span>📋 Bảng dữ liệu</span><button type="button" class="tool" onclick="toggleDataBig(false)" aria-label="Thu gọn về bảng điều khiển">✕ Thu gọn</button></div>
        <div class="dt-row">
         <label>Bảng<select id="dtab" onchange="showSide(this.value)">
          <option value="year">Theo năm (mùa khô)</option>
@@ -220,10 +222,12 @@
          <option value="img">Ảnh Landsat</option>
          <option value="hist">Lịch sử quét</option>
         </select></label>
+        <button class="tool" id="dtExpand" onclick="toggleDataBig()" aria-pressed="false" title="Phóng to bảng lên màn hình bản đồ">⤢ Phóng to</button>
         <button class="tool" onclick="dlcsv()">⬇ Tải CSV</button>
        </div>
        <div id="livebar"><label>Đơn vị thống kê<select id="liveU" onchange="onLiveU()"><option value="cell">Ô lưới</option><option value="dist">Phường/xã</option></select></label><div id="livesum"></div></div>
        <div id="tw" class="tw"></div>
+       </div><!-- /#dataBox -->
       </div>
      </details>
 
@@ -236,6 +240,8 @@
    <div id="right"><div id="map"></div>
     <div id="map3d"></div>
     <button type="button" class="map-btn float-fs" id="fsBtn" data-tip="Toàn màn hình" aria-label="Toàn màn hình" onclick="toggleFull()">⛶&nbsp;Toàn màn hình</button>
+    <!-- chú giải nổi: map.js (drawLegend) điền nội dung theo chỉ số đang xem -->
+    <div id="mapLegend" role="region" aria-label="Chú giải bản đồ" aria-live="polite"></div>
    </div>
   </section>
 
@@ -434,11 +440,11 @@
 <script src="/static/js/core.js?v=2"></script>
 <script src="/static/js/auth.js?v=1"></script>
 <script src="/static/js/nav.js?v=4"></script>
-<script src="/static/js/map.js?v=5"></script>
-<script src="/static/js/map3d.js?v=2"></script>
-<script src="/static/js/tables.js?v=3"></script>
+<script src="/static/js/map.js?v=7"></script>
+<script src="/static/js/map3d.js?v=3"></script>
+<script src="/static/js/tables.js?v=5"></script>
 <script src="/static/js/scan.js?v=2"></script>
-<script src="/static/js/series.js?v=3"></script>
+<script src="/static/js/series.js?v=4"></script>
 <script src="/static/js/analysis.js?v=2"></script>
 <script src="/static/js/stats.js?v=2"></script>
 <script src="/static/js/charts.js?v=2"></script>

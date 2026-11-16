@@ -103,6 +103,7 @@ const fixMap=()=>setTimeout(()=>{if(map)map.invalidateSize();if(typeof m3!=='und
 function toggleConsole(force){
  consoleOpen=force===undefined?!consoleOpen:!!force;
  $('v-map').classList.toggle('noc',!consoleOpen);
+ if(!consoleOpen)toggleDataBig(false);                      // đóng bảng điều khiển thì bảng dữ liệu phóng to cũng đóng
  const t=$('conToggle');
  if(t){t.setAttribute('aria-expanded',consoleOpen);t.title=consoleOpen?'Thu gọn bảng điều khiển':'Mở rộng bảng điều khiển';}
  fixMap();
@@ -115,6 +116,22 @@ function showSide(p){tab=p;sortKey=null;
  render();
  try{$('f-data').scrollIntoView({block:'nearest'});}catch(e){}
 }
+
+/* ---------- phóng to / thu gọn bảng dữ liệu ----------
+   toggleDataBig()      đảo trạng thái;  toggleDataBig(true/false) ép trạng thái.
+   Phóng to: bảng phủ lên màn hình bản đồ. Thu gọn: về lại nhóm "Bảng dữ liệu" trong bảng điều khiển. Esc cũng thu gọn. */
+function toggleDataBig(force){
+ const b=$('dataBox');if(!b)return;
+ const on=force===undefined?!b.classList.contains('big'):!!force;
+ b.classList.toggle('big',on);
+ const t=$('dtExpand');
+ if(t){t.textContent=on?'⤡ Thu gọn':'⤢ Phóng to';t.setAttribute('aria-pressed',on);t.title=on?'Thu gọn về bảng điều khiển':'Phóng to bảng lên màn hình bản đồ';}
+ if(on)$('f-data').open=true;
+}
+document.addEventListener('keydown',e=>{
+ const b=$('dataBox');
+ if(e.key==='Escape'&&b&&b.classList.contains('big'))toggleDataBig(false);
+});
 
 /* toàn màn hình thật (ẩn thanh trình duyệt): bản đồ + thanh icon + bảng nổi vẫn dùng bình thường */
 function toggleFull(){
@@ -240,6 +257,27 @@ function onU3(){if($('u3').value==='ward')loadRegions();sync3D();}
 function distRows(){return geo?geo.districts.features.map(f=>{const p=f.properties,s=p.stats||{};
  return {key:p.name,name:p.name,lst:(s.LST||{}).mean,ndvi:(s.NDVI||{}).mean,tvdi:(s.TVDI||{}).mean,n:(s[curIdx]||{}).count};}):[];}
 
+/* ---------- CHÚ GIẢI NỔI: bám chỉ số đang xem, độc lập với bảng điều khiển ----------
+   classes rỗng  -> thang liên tục (gradient + 5 mốc)
+   classes có    -> danh sách mức độ từ PhanCap_UHI_Khohan (cùng ngưỡng với lớp GEE) */
+function drawLegend(idx,year,vis,classes){
+ const el=$('mapLegend');if(!el)return;
+ let body;
+ if(classes.length){
+  const n=classes.length;
+  body='<ul class="lgd-list">'+classes.map((c,i)=>{
+   const range=i===0?`< ${c.hi}`:i===n-1?`≥ ${c.lo}`:`${c.lo} – ${c.hi}`;
+   return `<li><i style="background:${esc(c.color)}"></i><span>${esc(c.name)}</span><em>${range}</em></li>`;}).join('')+'</ul>';
+ }else{
+  const dp=idx==='LST'?1:2,
+   ticks=Array.from({length:5},(_,i)=>(vis.min+(vis.max-vis.min)*i/4).toFixed(dp));
+  body=`<div class="lgd-bar" style="background:linear-gradient(to right,${vis.palette.join(',')})"></div>`+
+   `<div class="lgd-ticks">${ticks.map(v=>`<span>${v}</span>`).join('')}</div>`;
+ }
+ el.innerHTML=`<div class="lgd-t"><b>${esc(NM[idx])}</b><span>Mùa khô ${esc(year)}</span></div>${body}`;
+ el.style.display='block';
+}
+
 /* ======================= HIỂN THỊ BẢN ĐỒ =======================
    Chỉ tải: lớp tile GEE + thống kê tổng quan TP.HCM (+ lưới 5,5 km đi kèm /api/map).
    KHÔNG tải phường/xã (xem LAZY LOADING phía trên). */
@@ -265,16 +303,15 @@ async function run(){
    l.bindPopup(`<b>${p.Name}</b><br>Trung bình: ${f3(p.mean)}<br>Min: ${f3(p.min)} · Max: ${f3(p.max)}<br>Độ lệch chuẩn: ${f3(p.stdDev)}<br>Số pixel: ${p.count??'–'}`);}});
   addLayer(gridGroup,'Ô lưới (bấm xem số liệu)',false);      // mặc định tắt để bấm tỉnh/quận huyện không bị ô lưới chặn
   outlineLayer=L.geoJSON(d.outline,{style:{color:'#d32f2f',weight:2,fillOpacity:0},interactive:false});addLayer(outlineLayer,'Ranh giới TP.HCM');
-  /* lớp điểm nóng/lạnh Getis-Ord Gi* (từ d.spatial do backend tính) */
+  /* lớp điểm nóng/lạnh Getis-Ord Gi* (từ d.spatial do backend tính).
+     Chỉ thêm khi backend thực sự trả Gi* (Admin); Khách nhận spatial=null nên không có lớp rỗng. */
   const gi=(d.spatial&&d.spatial.gi)||{};
-  addLayer(L.geoJSON(d.geojson,{interactive:false,style:f=>{const c=giColor((gi[f.properties.Code]||{}).z);return c?{fillColor:c,fillOpacity:.7,weight:.3,color:'#555'}:{fillOpacity:0,weight:0};}}),'Điểm nóng/lạnh Gi* (ô lưới)',false);
+  if(d.spatial)addLayer(L.geoJSON(d.geojson,{interactive:false,style:f=>{const c=giColor((gi[f.properties.Code]||{}).z);return c?{fillColor:c,fillOpacity:.7,weight:.3,color:'#555'}:{fillOpacity:0,weight:0};}}),'Điểm nóng/lạnh Gi* (ô lưới)',false);
   map.fitBounds(outlineLayer.getBounds());map.setMaxBounds(outlineLayer.getBounds().pad(0.6));
 
   // thống kê tổng quan cấp thành phố
   $('m').textContent=f3(d.city.mean);$('sd').textContent=f3(d.city.stdDev);$('mn').textContent=f3(d.city.min);$('mx').textContent=f3(d.city.max);$('n').textContent=d.city.count??'–';
-  const cl=d.classes||[];$('legend').style.display=cl.length?'none':'block';$('lg').style.display=cl.length?'none':'flex';
-  $('legend').style.background='linear-gradient(to right,'+pal.join(',')+')';$('l0').textContent=lo;$('l1').textContent=hi;
-  $('chips').innerHTML=cl.map(c=>`<div><span style="background:${c.color}"></span>${c.name} (${c.lo}–${c.hi})</div>`).join('');$('stats').style.display='block';
+  drawLegend(idx,year,d.vis,d.classes||[]);$('stats').style.display='block';   // chú giải nổi trên bản đồ
   const mo=d.spatial&&d.spatial.moran;
   $('moran').innerHTML=mo?`<b>Moran's I</b> = ${mo.I.toFixed(3)} (z = ${mo.z.toFixed(1)}, p ${mo.p<0.001?'< 0,001':'= '+mo.p.toFixed(3)}) → ${mo.I>0&&mo.p<0.05?'giá trị tụ cụm theo không gian':'chưa thấy tụ cụm rõ rệt'}`:'';
   gridRows=d.geojson.features.map(f=>({...f.properties,gi:(gi[f.properties.Code]||{}).z,nhom:(gi[f.properties.Code]||{}).nhom}));setTab('grid',false);

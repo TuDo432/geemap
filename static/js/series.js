@@ -15,10 +15,21 @@ function setMode(m){mode=m;for(const [id,k] of [['mY','year'],['mM','month'],['m
 function forecast(){const x=yearRows.map(r=>r.Nam),L=x[x.length-1],o={};for(const k in K)o[k]=ols(x,yearRows.map(r=>+r[K[k]]));
  return [1,2,3].map(h=>{const yv=L+h,r={y:yv};for(const k in K){const v=o[k].a+o[k].b*yv;r[k]=k==='LST'?v:Math.max(0,Math.min(1,v));r[k+'sd']=1.96*o[k].sd;}return r;});}
 
+/* Thông báo "chưa có dữ liệu" theo vai trò: Khách không có quyền quét nên không chỉ họ tới đó */
+function openScan(){go('map');toggleConsole(true);const f=$('f-scan');if(f){f.open=true;try{f.scrollIntoView({block:'nearest'});}catch(e){}}}
+function emptyMsg(isY){
+ if(!isAdmin())return isY
+  ?'Dữ liệu chuỗi thời gian chưa được quản trị viên cập nhật. Bạn vẫn xem được bản đồ từng năm ở mục Bản đồ.'
+  :'Dữ liệu theo tháng chưa được quản trị viên cập nhật.';
+ return isY
+  ?'Chưa có dữ liệu. <a href="#" onclick="openScan();return false">Mở mục Quét chuỗi thời gian →</a>'
+  :'Chưa có dữ liệu theo tháng. <a href="#" onclick="openScan();return false">Quét lại ở chế độ “Chuỗi năm + chuỗi tháng” →</a> (nếu báo thiếu bảng, chạy progis_bosung.sql).';
+}
+
 function drawSeries(){
  const isY=mode!=='month',R=isY?yearRows:monthRows;chart&&chart.destroy();chart=null;
  const T=SE_T[mode]||SE_T.year;$('seChartT').textContent=T[0];$('seTabT').textContent=T[1];
- if(!R.length){$('smsg2').textContent='';$('stw').innerHTML=`<div class="empty">${isY?'Chưa có dữ liệu. Vào mục Bản đồ › Quét chuỗi thời gian rồi bấm "Quét &amp; lưu".':'Chưa có dữ liệu theo tháng. Chạy WebGIS_bosung_pg.sql rồi quét lại (chế độ "Chuỗi năm + chuỗi tháng").'}</div>`;return;}
+ if(!R.length){$('smsg2').textContent='';$('stw').innerHTML=`<div class="empty">${emptyMsg(isY)}</div>`;return;}
  $('smsg2').textContent='';const g=k=>R.map(r=>r[k]==null?null:+r[k]);let labels=R.map(r=>isY?String(r.Nam):r.Thang_Nam);
  const ds=[['LST (°C)','LST_TrungBinh','#d32f2f','y'],['NDVI','NDVI_TrungBinh','#2e7d32','y1'],['TVDI','TVDI_TrungBinh','#f9a825','y1']].map(([l,k,c,ax])=>({label:l,data:g(k),borderColor:c,backgroundColor:c,yAxisID:ax,tension:.2}));
  if(mode==='combo'){ds[1].type='bar';ds[1].backgroundColor='#81c784aa';}   /* biểu đồ kết hợp: cột NDVI + đường LST, TVDI */

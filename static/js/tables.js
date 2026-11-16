@@ -10,7 +10,8 @@ async function render(){
  try{
   if(tab==='year'){rows=yearRows;cols=YC;empty='Chưa có dữ liệu. Mở Bảng điều khiển › Quét chuỗi thời gian và bấm "Quét & lưu".';hl=r=>String(r.Nam)===$('yr').value;click=r=>{$('yr').value=r.Nam;render();};}
   else if(tab==='grid'){rows=gridRows;empty='Bấm "Hiển thị bản đồ" để xem thống kê từng ô lưới.';
-   cols=[T('Name','Ô lưới'),N('mean','Trung bình'),N('min','Min'),N('max','Max'),N('stdDev','Độ lệch chuẩn'),N('count','Số pixel',0),N('gi','Gi* (z)',2),T('nhom','Nhóm điểm nóng/lạnh')];
+   cols=[T('Name','Ô lưới'),N('mean','Trung bình'),N('min','Min'),N('max','Max'),N('stdDev','Độ lệch chuẩn'),N('count','Số pixel',0)];
+   if(gridRows.some(r=>r.gi!=null))cols.push(N('gi','Gi* (z)',2),T('nhom','Nhóm điểm nóng/lạnh'));   // Khách không có Gi* -> không hiện cột rỗng
    click=r=>{const l=gridLayers[r.Code];if(l){if(gridGroup&&!map.hasLayer(gridGroup))map.addLayer(gridGroup);map.fitBounds(l.getBounds());l.openPopup();}};}
   else if(tab==='dist'){rows=distRows();
    // phường/xã tải theo nhu cầu: thông báo rỗng tùy trạng thái (chưa bản đồ / đang tải / chưa tải)
@@ -34,6 +35,9 @@ async function render(){
  cur={cols,rows,click};w.innerHTML=rows.length?tbl(cols,rows,hl):`<div class="empty">${empty}</div>`;
 }
 $('tw').addEventListener('click',e=>{const th=e.target.closest('th');if(th){const k=th.dataset.k;sortDir=sortKey===k?-sortDir:1;sortKey=k;return render();}
- const tr=e.target.closest('tr[data-i]');if(tr&&cur.click)cur.click(cur.rows[+tr.dataset.i]);});
+ const tr=e.target.closest('tr[data-i]');
+ if(tr&&cur.click){
+  if(['grid','dist','live'].includes(tab))toggleDataBig(false);   // các bảng này bay tới vị trí trên bản đồ -> thu gọn để thấy bản đồ
+  cur.click(cur.rows[+tr.dataset.i]);}});
 const dlcsv=()=>csv('bang_'+tab+'.csv',cur.cols,cur.rows);
 $('yr').addEventListener('change',()=>{if(tab==='year'||tab==='img')render();});

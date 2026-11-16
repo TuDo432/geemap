@@ -37,12 +37,15 @@ function terrain3D(){
  m3.setTerrain({source:'dem',exaggeration:parseFloat($('x3').value)||1.5});
 }
 
-/* chuyển đổi 2D <-> 3D, giữ vị trí nhìn */
+/* chuyển đổi 2D <-> 3D, giữ vị trí nhìn.
+   Class .v3d trên #v-map làm hiện nhóm "Hiển thị 3D" trong bảng điều khiển (CSS: #v-map:not(.v3d) #f-3d { display:none }). */
 function setView(v){
  is3D=v==='3d';
- document.querySelectorAll('#viewSwitch button').forEach(b=>b.classList.toggle('on',b.dataset.m===v));
+ document.querySelectorAll('#viewSwitch button').forEach(b=>{const on=b.dataset.m===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
  $('right').classList.toggle('is3d',is3D);
+ $('v-map').classList.toggle('v3d',is3D);
  if(is3D){
+  const f=$('f-3d');if(f)f.open=true;                    // vừa bật 3D thì mở sẵn nhóm tuỳ chọn 3D
   init3D();const c=map.getCenter();m3.resize();
   if(lastOutline){   // đã có dữ liệu: phóng vừa khít ranh giới TP.HCM
    const pts=outlineRings(lastOutline).flat(),la=pts.map(p=>p[0]),ln=pts.map(p=>p[1]);
