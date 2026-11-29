@@ -1,9 +1,11 @@
-/* ===== ĐĂNG NHẬP & PHÂN QUYỀN =====
+/* ===== ĐĂNG NHẬP, ĐĂNG KÝ & PHÂN QUYỀN =====
    Palette đồng bộ trang bìa WebGIS (teal/xanh rêu): #0e3b36 → #1a5c4c → #2c7a66, nhấn mint #8ce8bb.
    Font: Plus Jakarta Sans (nạp ở <head>), fallback hệ thống. */
 
 /* ẩn mọi thành phần chỉ dành cho Admin (mặc định ẩn, tránh nháy trước khi biết quyền) */
 body:not(.is-admin) .admin-only { display: none !important; }
+/* ẩn thành phần cần tài khoản (Thành viên hoặc Admin) */
+body:not(.has-acc) .acc-only { display: none !important; }
 .role-badge { margin-left: auto; }
 
 /* ---------- overlay ---------- */
@@ -199,6 +201,9 @@ body:not(.is-admin) .admin-only { display: none !important; }
 }
 .lg-field:focus-within > svg.lg-ico { color: var(--lg-mint); }
 
+/* ô không có biểu tượng (form đăng ký) */
+.lg-field.noico input { padding-left: 14px; }
+
 /* mật khẩu: chừa chỗ cho nút hiện/ẩn */
 .lg-field.pw input { padding-right: 48px; }
 .lg-eye {
@@ -291,6 +296,22 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .lg-guest:hover { transform: translateY(-2px); background: rgba(140, 232, 187, .14) !important; border-color: rgba(140, 232, 187, .68) !important; box-shadow: 0 10px 24px rgba(0, 0, 0, .26) !important; }
 .lg-guest:active { transform: translateY(0); }
 
+/* liên kết "Chưa có tài khoản? Đăng ký" */
+.lg-link {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: #8ce8bb;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lg-link:hover { color: #fff; }
+
 /* ---------- box quyền Khách ---------- */
 .lg-info {
   display: flex;
@@ -325,6 +346,20 @@ body:not(.is-admin) .admin-only { display: none !important; }
 
 /* ---------- khoá cuộn nền khi mở modal ---------- */
 html.lg-open, html.lg-open body { overflow: hidden; }
+
+/* ---------- bảng quản lý người dùng (Admin) ---------- */
+#usW .us-act { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+#usW .tool {
+  background: var(--slate);
+  color: #fff;
+  border: 0;
+  border-radius: 7px;
+  padding: 6px 11px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#usW .tool:hover { background: #37474f; }
 
 /* ---------- responsive & giảm chuyển động ---------- */
 @media (max-width: 480px) {

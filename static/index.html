@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/static/css/auth.css?v=2">
+<link rel="stylesheet" href="/static/css/auth.css?v=3">
 </head><body>
 
 <!-- ===== TRANG BÌA (bản tối ưu: brand lockup → title → phụ đề → fact chips → intro → tính năng → CTA) ===== -->
@@ -46,9 +46,11 @@
  <button class="btn-enter" onclick="openLogin()">Vào hệ thống WebGIS <span class="ar" aria-hidden="true">→</span></button>
 </div>
 
-<!-- ===== MODAL ĐĂNG NHẬP (Admin) / TIẾP TỤC VỚI TƯ CÁCH KHÁCH ===== -->
+<!-- ===== MODAL ĐĂNG NHẬP / ĐĂNG KÝ / TIẾP TỤC VỚI TƯ CÁCH KHÁCH ===== -->
 <div id="loginModal" role="dialog" aria-modal="true" aria-labelledby="lgTitle" aria-describedby="lgSub" onclick="if(event.target===this)closeLogin()">
- <form class="lg-card" onsubmit="doLogin(event)" autocomplete="off">
+
+ <!-- --- thẻ ĐĂNG NHẬP (Admin hoặc Thành viên) --- -->
+ <form class="lg-card" id="lgCard" onsubmit="doLogin(event)" autocomplete="off">
   <button type="button" class="lg-x" onclick="closeLogin()" aria-label="Đóng hộp đăng nhập">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
   </button>
@@ -64,7 +66,7 @@
    </span>
    <h3 id="lgTitle">Đăng nhập hệ thống</h3>
   </div>
-  <p class="lg-sub">Đăng nhập <b>Admin</b> để quét dữ liệu mới và quản trị. Hoặc tiếp tục với tư cách <b>Khách</b> để xem bản đồ.</p>
+  <p class="lg-sub" id="lgSub">Đăng nhập bằng tài khoản <b>Admin</b> hoặc <b>Thành viên</b> (đã được duyệt). Chưa có tài khoản? Đăng ký bên dưới, hoặc tiếp tục với tư cách <b>Khách</b>.</p>
 
   <label for="lgUser">Tài khoản</label>
   <div class="lg-field">
@@ -85,7 +87,8 @@
   <div class="msg" id="lgMsg" role="alert"></div>
 
   <div class="lg-btngroup">
-   <button type="submit" class="lg-go" id="lgGo">Đăng nhập (Admin)</button>
+   <button type="submit" class="lg-go" id="lgGo">Đăng nhập</button>
+   <button type="button" class="lg-link" onclick="showReg(true)">Chưa có tài khoản? Đăng ký (cần Admin duyệt)</button>
    <div class="lg-or">hoặc</div>
    <button type="button" class="lg-guest" onclick="asGuest()">Tiếp tục với tư cách Khách / User cơ bản</button>
   </div>
@@ -93,12 +96,44 @@
   <div class="lg-info">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>
    <div>
-    <b>Quyền của Khách:</b> xem bản đồ mọi năm, thống kê tổng quan và chuỗi thời gian.
+    <b>Quyền của Khách:</b> xem bản đồ mọi năm và chuỗi thời gian.
     <span class="lg-tags">
-     <span class="tag ok">Bản đồ</span><span class="tag ok">Thống kê</span><span class="tag ok">Chuỗi thời gian</span>
-     <span class="tag no">Không quét/sửa dữ liệu</span><span class="tag no">Không công cụ chuyên sâu</span>
+     <span class="tag ok">Bản đồ</span><span class="tag ok">Chuỗi thời gian</span>
+     <span class="tag no">Không có thống kê/công cụ (cần tài khoản)</span><span class="tag no">Không quét/sửa dữ liệu</span>
     </span>
    </div>
+  </div>
+ </form>
+
+ <!-- --- thẻ ĐĂNG KÝ (cần Admin duyệt) --- -->
+ <form class="lg-card" id="regCard" style="display:none" onsubmit="doRegister(event)" autocomplete="off">
+  <button type="button" class="lg-x" onclick="closeLogin()" aria-label="Đóng hộp đăng ký">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+  </button>
+  <div class="lg-head"><h3>Đăng ký tài khoản</h3></div>
+  <p class="lg-sub">Tài khoản chỉ dùng được sau khi <b>Admin duyệt</b>. Hãy ghi rõ lý do để được duyệt nhanh hơn.</p>
+
+  <label for="rgName">Họ tên *</label>
+  <div class="lg-field noico"><input id="rgName" required maxlength="100"></div>
+  <label for="rgUser">Tên đăng nhập * (4–30 ký tự: chữ, số, . _)</label>
+  <div class="lg-field noico"><input id="rgUser" required maxlength="30" autocomplete="username" spellcheck="false"></div>
+  <label for="rgPass">Mật khẩu * (từ 8 ký tự)</label>
+  <div class="lg-field noico"><input id="rgPass" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></div>
+  <label for="rgPass2">Nhập lại mật khẩu *</label>
+  <div class="lg-field noico"><input id="rgPass2" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></div>
+  <label for="rgMail">Email</label>
+  <div class="lg-field noico"><input id="rgMail" type="email" maxlength="150"></div>
+  <label for="rgOrg">Đơn vị / cơ quan</label>
+  <div class="lg-field noico"><input id="rgOrg" maxlength="150"></div>
+  <label for="rgWhy">Lý do xin sử dụng</label>
+  <div class="lg-field noico"><input id="rgWhy" maxlength="500"></div>
+
+  <div class="msg" id="regMsg" role="alert"></div>
+
+  <div class="lg-btngroup">
+   <button type="submit" class="lg-go" id="regGo">Gửi yêu cầu đăng ký</button>
+   <div class="lg-or">hoặc</div>
+   <button type="button" class="lg-guest" onclick="showReg(false)">← Quay lại đăng nhập</button>
   </div>
  </form>
 </div>
@@ -108,13 +143,14 @@
  <header><img class="hlogo" src="/static/img/Logo.png" alt="" onerror="this.style.display='none'">
   <nav>
    <button data-v="map" onclick="go('map')">Bản đồ</button>
-   <button data-v="stats" class="admin-only" onclick="go('stats')">Bảng thống kê</button>
+   <button data-v="stats" class="acc-only" onclick="go('stats')">Bảng thống kê</button>
    <button data-v="series" onclick="go('series')">Chuỗi thời gian</button>
    <button data-v="auto" class="admin-only" onclick="go('auto')">Tự động hóa</button>
-   <button data-v="tools" class="admin-only" onclick="go('tools')">Công cụ</button>
+   <button data-v="tools" class="acc-only" onclick="go('tools')">Công cụ</button>
+   <button data-v="users" class="admin-only" onclick="go('users')">Người dùng</button>
   </nav>
   <span id="roleBadge" class="badge role-badge"></span>
-  <button class="back" id="roleBtn" onclick="roleAction()">Đăng nhập Admin</button>
+  <button class="back" id="roleBtn" onclick="roleAction()">Đăng nhập / Đăng ký</button>
   <button class="back" onclick="leave()">Bìa</button></header>
  <main>
 
@@ -142,13 +178,13 @@
        <label>Độ trong suốt lớp chỉ số<input type="range" id="op" min="0.1" max="1" step="0.05" value="0.6" style="width:100%"></label>
        <button class="b" id="btn" onclick="run()">Hiển thị bản đồ</button>
        <div class="msg" id="msg"></div>
-       <!-- Phường/xã: chỉ Admin (cần /api/stats/regions) -->
-       <div class="sub admin-only">
+       <!-- Phường/xã: Thành viên + Admin (cần /api/stats/regions) -->
+       <div class="sub acc-only">
         <!-- LAZY LOADING: mặc định KHÔNG tick; bật lớp mới tải 167 phường/xã -->
         <label><input type="checkbox" id="dist" onchange="onWardToggle('dist')"> Hiện ranh giới phường/xã</label>
         <label><input type="checkbox" id="fill" onchange="onWardToggle('fill')"> Tô màu phường/xã theo trung bình chỉ số</label>
        </div>
-       <div class="msg admin-only" id="rgmsg"></div>
+       <div class="msg acc-only" id="rgmsg"></div>
       </div>
      </details>
 
@@ -245,7 +281,7 @@
    </div>
   </section>
 
-  <!-- ===== 2. BẢNG THỐNG KÊ (chỉ Admin) ===== -->
+  <!-- ===== 2. BẢNG THỐNG KÊ (Thành viên + Admin) ===== -->
   <section id="v-stats" class="view"><div class="pg pg-stats">
    <div class="tx-hero">
     <div class="tx-id">
@@ -368,7 +404,29 @@
    <div class="tx-lead">Thông số hiện tại là ghép ảnh vài tuần gần nhất (mây scene &lt; 60%, pixel mây vẫn bị che bằng QA). TVDI ngoài mùa khô chỉ mang tính tham khảo. Số liệu năm (mùa khô T12–T4) chỉ đổi khi có ảnh mới trong khoảng đó. Phân tích đầy đủ 10 tình huống ở Công cụ › Phân tích &amp; đánh giá.</div>
   </div></div></section>
 
-  <!-- ===== 5. CÔNG CỤ (chỉ Admin) ===== -->
+  <!-- ===== 4b. QUẢN LÝ NGƯỜI DÙNG (chỉ Admin): duyệt tài khoản đăng ký ===== -->
+  <section id="v-users" class="view"><div class="pg pg-stats">
+   <div class="tx-hero">
+    <div class="tx-id">
+     <h2>Quản lý người dùng</h2>
+     <div class="tx-sub">Duyệt tài khoản đăng ký · khóa / mở khóa · đặt lại mật khẩu</div>
+    </div>
+   </div>
+   <div class="seg wrap seg-stats" id="usSeg">
+    <button data-s="CHO_DUYET" data-l="Chờ duyệt" class="on" onclick="usSet('CHO_DUYET')">Chờ duyệt</button>
+    <button data-s="DA_DUYET" data-l="Đã duyệt" onclick="usSet('DA_DUYET')">Đã duyệt</button>
+    <button data-s="TU_CHOI" data-l="Từ chối" onclick="usSet('TU_CHOI')">Từ chối</button>
+    <button data-s="KHOA" data-l="Đã khóa" onclick="usSet('KHOA')">Đã khóa</button>
+    <button data-s="" data-l="Tất cả" onclick="usSet('')">Tất cả</button>
+   </div>
+   <div class="msg tx-status" id="usMsg"></div>
+   <div class="tx-out">
+    <div class="tx-block"><h4 class="tx-t">Danh sách tài khoản</h4>
+     <div class="tx-body"><div id="usW" class="tw"></div></div></div>
+   </div>
+  </div></section>
+
+  <!-- ===== 5. CÔNG CỤ (Thành viên + Admin) ===== -->
   <section id="v-tools" class="view">
    <div class="to-hero">
     <h2>Công cụ phân tích</h2>
@@ -412,7 +470,7 @@
    <div><b>Vector ranh giới</b><br><span class="card-desc">GeoJSON ranh giới TP.HCM (cần bấm “Hiển thị bản đồ” ít nhất một lần)</span><button onclick="exVec()">Tải GeoJSON</button></div>
    <div><b>CSV thống kê</b><br><span class="card-desc">Chuỗi theo năm hoặc theo tháng từ PostgreSQL</span><button onclick="exCsv('year')">CSV theo năm</button><button onclick="exCsv('month')">CSV theo tháng</button></div>
    <div><b>Metadata ảnh</b><br><span class="card-desc">Danh sách cảnh Landsat của năm đã chọn</span><button onclick="exCsv('img')">CSV metadata</button></div>
-   <div><b>Báo cáo tổng hợp</b><br><span class="card-desc">Ghi BaoCao_ThongKe + ChiTiet_BaoCao</span><a href="/api/report"><button>Xuất báo cáo CSV</button></a></div></div>
+   <div class="admin-only"><b>Báo cáo tổng hợp</b><br><span class="card-desc">Ghi BaoCao_ThongKe + ChiTiet_BaoCao (chỉ Admin)</span><a href="/api/report"><button>Xuất báo cáo CSV</button></a></div></div>
   <div class="msg" id="exmsg"></div></div></div>
   <div class="tool-pane" id="tp-hist"><div class="pg">
   <label class="field-wide">Lượt quét (chọn để tra ngược kết quả cũ)<select id="runSel" onchange="showRun()"></select></label>
@@ -438,8 +496,8 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <!-- thứ tự nạp quan trọng: core đầu tiên, auth ngay sau core, main cuối cùng; map3d.js sau map.js -->
 <script src="/static/js/core.js?v=2"></script>
-<script src="/static/js/auth.js?v=1"></script>
-<script src="/static/js/nav.js?v=4"></script>
+<script src="/static/js/auth.js?v=2"></script>
+<script src="/static/js/nav.js?v=5"></script>
 <script src="/static/js/map.js?v=7"></script>
 <script src="/static/js/map3d.js?v=3"></script>
 <script src="/static/js/tables.js?v=5"></script>
@@ -451,5 +509,6 @@
 <script src="/static/js/export.js?v=1"></script>
 <script src="/static/js/history.js?v=2"></script>
 <script src="/static/js/auto.js?v=3"></script>
+<script src="/static/js/users.js?v=1"></script>
 <script src="/static/js/main.js?v=7"></script>
 </body></html>

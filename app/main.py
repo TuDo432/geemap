@@ -11,13 +11,13 @@ from .db import engine, fixkeys
 from . import gee_service as g
 from . import spatial
 from . import validation as val
-from . import auth                                    # [MỚI] phân quyền Admin / User
+from . import auth                                    # phân quyền Khách / Thành viên / Admin
 from .indices import INDICES, VIS
 
 log = logging.getLogger("uvicorn.error")
 app = FastAPI(title="WebGIS HCMC Monitoring")
-app.include_router(auth.router)                       # /api/auth/login, /logout, /me
-app.middleware("http")(auth.access_guard)             # chốt chặn: User chỉ gọi được danh sách trắng
+app.include_router(auth.router)                       # /api/auth/*, /api/admin/users*
+app.middleware("http")(auth.access_guard)             # chốt chặn: mỗi vai trò chỉ gọi được danh sách trắng của mình
 app.mount("/static", StaticFiles(directory="static"), name="static")
 REGION, THIS_YEAR = "HCM_ROI", date.today().year
 JOB = dict(running=False, done=0, total=0, ok=0, msg="", errors=[], run_id=None)
@@ -81,8 +81,8 @@ def map_(request: Request, index: str, year: int = Query(..., ge=2014, le=THIS_Y
     except ee.EEException as e:
         log.exception("GEE error"); raise HTTPException(502, f"Lỗi Google Earth Engine: {e}")
     _log(request, "Xem bản đồ", index, year)
-    # Moran's I / Gi* là phân tích chuyên sâu: chỉ Admin nhận được
-    sp = spatial.analyze(r["geojson"]) if auth.get_role(request)[0] == "admin" else None
+    # Moran's I / Gi* là phân tích chuyên sâu: chỉ Thành viên (đã duyệt) và Admin nhận được
+    sp = spatial.analyze(r["geojson"]) if auth.get_role(request)[0] in ("admin", "member") else None
     return {**r, "classes": classes, "db_error": db_error, "spatial": sp}
 
 # ---------- quét chuỗi thời gian -> SQL ----------

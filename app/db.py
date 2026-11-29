@@ -142,6 +142,11 @@ _CANON = {
     "muc_lst": "Muc_LST", "muc_tvdi": "Muc_TVDI", "ngay_anh_moinhat": "Ngay_Anh_MoiNhat",
     "ngay_batdau": "Ngay_BatDau", "ngay_ketthuc": "Ngay_KetThuc", "nguon": "Nguon",
     "so_anh_moi": "So_Anh_Moi", "so_anh_muakho": "So_Anh_MuaKho", "su_kien": "Su_Kien",
+    # --- tài khoản người dùng (sql/users.sql) ---
+    "taikhoan": "TaiKhoan", "ma_taikhoan": "Ma_TaiKhoan", "ten_dangnhap": "Ten_DangNhap",
+    "ho_ten": "Ho_Ten", "email": "Email", "don_vi": "Don_Vi", "ly_do": "Ly_Do",
+    "trang_thai": "Trang_Thai", "ngay_dang_ky": "Ngay_Dang_Ky", "nguoi_duyet": "Nguoi_Duyet",
+    "ngay_duyet": "Ngay_Duyet", "lan_dn_cuoi": "Lan_DN_Cuoi",
 }
 
 def fixkeys(mapping):
