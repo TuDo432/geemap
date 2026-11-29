@@ -178,7 +178,7 @@ def render(index, year, cloud=30, classes=None, region="all", fmt="png", dpi=200
     fig.text(L / W, .5 / H,
              f"Nguồn: Landsat 8/9 Collection 2 Level-2 (USGS) xử lý trên Google Earth Engine\n"
              f"Ảnh ghép median mùa khô 12/{year-1}–04/{year}, mây < {cloud}%\n"
-             f"Hệ tọa độ: WGS84 (EPSG:4326) · Ranh giới: FAO GAUL 2015",
+             f"Hệ tọa độ: WGS84 (EPSG:4326) · Ranh giới: địa giới hành chính TP.HCM sau sáp nhập 01/07/2025",
              fontsize=6.5, va="bottom", color="#333", linespacing=1.5)
     fig.add_artist(Rectangle((.012, .008), .976, .984, transform=fig.transFigure,
                              fill=False, ec="k", lw=1.6))

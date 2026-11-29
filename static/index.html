@@ -174,7 +174,7 @@
       <div class="fold-body">
        <label>Chỉ số<select id="idx" onchange="$('cls').disabled=$('idx').value==='NDVI'"><option value="LST">LST – Nhiệt độ bề mặt (°C)</option><option value="NDVI">NDVI – Thực vật</option><option value="TVDI">TVDI – Khô hạn</option></select></label>
        <div class="row"><label>Năm (mùa khô)<select id="yr"></select></label><label>Mây tối đa (%)<input type="number" id="c" value="30" min="0" max="100"></label></div>
-       <label><input type="checkbox" id="cls"> Phân loại theo mức độ (PhanCap_UHI_Khohan)</label>
+       <label><input type="checkbox" id="cls"> Phân loại theo mức độ</label>
        <label>Độ trong suốt lớp chỉ số<input type="range" id="op" min="0.1" max="1" step="0.05" value="0.6" style="width:100%"></label>
        <button class="b" id="btn" onclick="run()">Hiển thị bản đồ</button>
        <div class="msg" id="msg"></div>
@@ -233,7 +233,7 @@
 
      <!-- NHÓM 5: quét chuỗi thời gian (chỉ Admin) -->
      <details class="fold admin-only" id="f-scan">
-      <summary>⏳ Quét chuỗi thời gian (PostgreSQL)</summary>
+      <summary>⏳ Quét chuỗi thời gian</summary>
       <div class="fold-body">
        <div class="row"><label>Từ năm<input type="number" id="y1" value="2016" min="2014"></label><label>Đến năm<input type="number" id="y2" min="2014"></label></div>
        <label>Chế độ quét<select id="mode"><option value="year">Chuỗi năm (ưu tiên, nhanh hơn)</option><option value="month">Chuỗi năm + chuỗi tháng</option></select></label>
@@ -401,7 +401,7 @@
     <div class="tx-body"><div id="auSnap" class="tw"></div></div>
    </div>
 
-   <div class="tx-lead">Thông số hiện tại là ghép ảnh vài tuần gần nhất (mây scene &lt; 60%, pixel mây vẫn bị che bằng QA). TVDI ngoài mùa khô chỉ mang tính tham khảo. Số liệu năm (mùa khô T12–T4) chỉ đổi khi có ảnh mới trong khoảng đó. Phân tích đầy đủ 10 tình huống ở Công cụ › Phân tích &amp; đánh giá.</div>
+   <div class="tx-lead">Thông số hiện tại là ghép ảnh vài tuần gần nhất (mây scene &lt; 60%, pixel mây vẫn bị che bằng QA). TVDI ngoài mùa khô chỉ mang tính tham khảo. Số liệu năm (mùa khô T12–T4) chỉ đổi khi có ảnh mới trong khoảng đó. Phân tích đầy đủ ở Công cụ › Phân tích &amp; đánh giá.</div>
   </div></div></section>
 
   <!-- ===== 4b. QUẢN LÝ NGƯỜI DÙNG (chỉ Admin): duyệt tài khoản đăng ký ===== -->
@@ -441,25 +441,28 @@
   <div class="tool-pane on" id="tp-charts"><div class="pg">
   <div class="row row-chart"><label>Loại biểu đồ<select id="ct"><option value="col">Cột – so sánh khu vực</option><option value="sca">Phân tán NDVI–LST (màu = TVDI)</option><option value="box">Hộp (boxplot)</option><option value="bub">Bong bóng NDVI–LST–TVDI</option><option value="rad">Radar 3 chỉ số</option><option value="his">Histogram phân bố</option><option value="tri">Tam giác TVDI (Ts–NDVI)</option></select></label>
    <label>Năm<select id="cy"></select></label><label>Chỉ số (hộp/histogram)<select id="ci"><option>LST</option><option>NDVI</option><option>TVDI</option></select></label><button class="b btn-flush" onclick="drawLab()">Vẽ biểu đồ</button></div>
-  <div class="msg" id="cmsg2"></div><div class="msg msg-desc" id="cdesc"></div><div id="cw"></div>
-  <div class="msg msg-muted">Biểu đồ đường và biểu đồ kết hợp theo thời gian nằm ở mục 3. Bản đồ nhiệt (heat map) là bản đồ ở mục 1 và bảng nhiệt ở mục 2.2.</div></div></div>
-
+<div class="msg" id="cmsg2"></div><div class="msg msg-desc" id="cdesc"></div><div id="cw"></div></div></div>
+  
   <!-- Pane kiểm chứng: đủ các id mà series.js (valid / validSeries / vCanvases) cần -->
   <div class="tool-pane" id="tp-valid"><div class="doc">
   <h2>Đối chiếu với dữ liệu độc lập trên GEE</h2>
-  <div class="row row-chart">
+   <div class="row row-chart">
    <label>Năm (mùa khô)<select id="vy"></select></label>
    <button class="b btn-flush" id="vbtn" onclick="valid(true)">Đối chiếu theo pixel</button>
    <button class="b alt btn-flush" id="vbtn2" onclick="validSeries()">Đối chiếu chuỗi năm</button>
   </div>
+  <div class="row row-chart">
+   <button class="b btn-flush" id="vbtn3" onclick="validAll()">Đối chiếu toàn bộ (bước 1 + 2, mọi năm)</button>
+  </div>
   <div class="msg" id="vmsg"></div>
   <div id="vtab" class="tw"></div>
-  <div id="vsc" style="display:flex;flex-wrap:wrap;gap:16px;margin-top:12px"></div>
-  <p class="note-sm">Landsat (web) được đối chiếu trực tiếp với các bộ dữ liệu độc lập trên GEE: MODIS MOD11A1 (LST), MODIS MOD13Q1 (NDVI), ERA5-Land (độ ẩm đất) và CHIRPS (mưa) cho TVDI. Mọi chỉ số sai số tính từ cặp pixel thật, không dùng số liệu từ bài báo. MODIS là sản phẩm vệ tinh đã được kiểm định; ERA5-Land là tái phân tích, không phải đo trực tiếp. Đối chiếu này không thay thế đo đạc thực địa.</p>
+   <div id="vsc" style="display:flex;flex-wrap:wrap;gap:16px;margin-top:12px"></div>
+  <div id="vtab2" class="tw mt-12"></div>
+ <p class="note-sm">Landsat được đối chiếu với các bộ dữ liệu độc lập trên GEE: MODIS MOD11A1 (LST), MODIS MOD13Q1 (NDVI), ERA5-Land (độ ẩm đất) và CHIRPS (mưa) cho TVDI. Đối chiếu này không thay thế đo đạc thực địa.</p>
   <h2>Dự báo cơ sở 3 năm tới</h2><div id="ftab" class="tw"></div>
-  <p class="note-sm">Hồi quy tuyến tính theo năm (± 1,96 × sai số dư) trên chính chuỗi đã quét. Đây là mô hình cơ sở để so sánh; chưa phải mô hình học máy/học sâu.</p></div></div>
+  <p class="note-sm">Hồi quy tuyến tính theo năm (± 1,96 × sai số dư) trên chính chuỗi đã quét.</p></div></div>
 
-  <div class="tool-pane" id="tp-export"><div class="doc"><h2>Dữ liệu &amp; xuất file (đề cương mục 7.10)</h2>
+  <div class="tool-pane" id="tp-export"><div class="doc"><h2>Dữ liệu &amp; xuất file</h2>
   <div class="row row-narrow"><label>Chỉ số<select id="ei"><option>LST</option><option>NDVI</option><option>TVDI</option></select></label><label>Năm<select id="ey"></select></label></div>
   <div class="cards">
     <div><b>Bản đồ bố cục (kiểu ArcGIS)</b><br><span class="card-desc">Có tiêu đề, lưới tọa độ, la bàn, thước tỷ lệ, chú giải. Dùng chỉ số và năm đã chọn ở trên.</span>
@@ -468,9 +471,9 @@
  <button onclick="exCarto('png')">Tải PNG</button><button onclick="exCarto('pdf')">Tải PDF</button></div>
    <div><b>Raster GeoTIFF</b><br><span class="card-desc">Chỉ số và năm đã chọn, 120 m, EPSG:4326 (tải về dạng .zip)</span><button onclick="exTif()">Tạo &amp; tải GeoTIFF</button></div>
    <div><b>Vector ranh giới</b><br><span class="card-desc">GeoJSON ranh giới TP.HCM (cần bấm “Hiển thị bản đồ” ít nhất một lần)</span><button onclick="exVec()">Tải GeoJSON</button></div>
-   <div><b>CSV thống kê</b><br><span class="card-desc">Chuỗi theo năm hoặc theo tháng từ PostgreSQL</span><button onclick="exCsv('year')">CSV theo năm</button><button onclick="exCsv('month')">CSV theo tháng</button></div>
+   <div><b>CSV thống kê</b><br><span class="card-desc">Chuỗi theo năm hoặc theo tháng</span><button onclick="exCsv('year')">CSV theo năm</button><button onclick="exCsv('month')">CSV theo tháng</button></div>
    <div><b>Metadata ảnh</b><br><span class="card-desc">Danh sách cảnh Landsat của năm đã chọn</span><button onclick="exCsv('img')">CSV metadata</button></div>
-   <div class="admin-only"><b>Báo cáo tổng hợp</b><br><span class="card-desc">Ghi BaoCao_ThongKe + ChiTiet_BaoCao (chỉ Admin)</span><a href="/api/report"><button>Xuất báo cáo CSV</button></a></div></div>
+   <div class="admin-only"><b>Báo cáo tổng hợp</b><br><span class="card-desc">Báo cáo tổng hợp theo năm (chỉ Admin)</span><a href="/api/report"><button>Xuất báo cáo CSV</button></a></div></div>
   <div class="msg" id="exmsg"></div></div></div>
   <div class="tool-pane" id="tp-hist"><div class="pg">
   <label class="field-wide">Lượt quét (chọn để tra ngược kết quả cũ)<select id="runSel" onchange="showRun()"></select></label>
@@ -480,11 +483,12 @@
   <div class="row" id="hfil"><label>Năm<select id="hy" onchange="showRun()"></select></label><label>Chỉ số<select id="hi" onchange="showRun()"><option value="">Tất cả</option><option>LST</option><option>NDVI</option><option>TVDI</option></select></label></div>
   <div id="hw" class="tw mt-8"></div></div></div>
   <div class="tool-pane" id="tp-ana"><div class="pg">
- <div class="row row-stat"><label>Năm xem xét<select id="anY" onchange="drawAna()"></select></label>
-  <button class="b btn-flush" onclick="drawAna()">Phân tích lại</button>
+  <div class="row row-stat"><label>Năm xem xét<select id="anY" onchange="drawAna()"></select></label>
+  <button class="b btn-flush" id="anBtn" onclick="reAna()">Phân tích lại</button>
   <button class="b alt btn-flush" onclick="csv('danh_gia_'+$('anY').value+'.csv',ANAC,anaRows)">Tải CSV</button></div>
+ <div class="msg" id="anmsg"></div>
  <div id="ansum"></div><div id="anw" class="tw mt-8"></div>
- <div class="msg msg-muted">Đánh giá dựa trên chuỗi mùa khô đã quét (Mann–Kendall, độ lệch chuẩn, ngưỡng PhanCap_UHI_Khohan) và bản đồ đang hiển thị. Đây là đánh giá hỗ trợ, không thay thế đo đạc thực địa.</div>
+ <div class="msg msg-muted">Đánh giá dựa trên chuỗi mùa khô đã quét (Mann–Kendall, độ lệch chuẩn, ngưỡng phân cấp mức độ) và bản đồ đang hiển thị. Đây là đánh giá hỗ trợ, không thay thế đo đạc thực địa.</div>
 </div></div>
  </section>
 
@@ -496,8 +500,8 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <!-- thứ tự nạp quan trọng: core đầu tiên, auth ngay sau core, main cuối cùng; map3d.js sau map.js -->
 <script src="/static/js/core.js?v=2"></script>
-<script src="/static/js/auth.js?v=2"></script>
-<script src="/static/js/nav.js?v=5"></script>
+<script src="/static/js/auth.js?v=3"></script>
+<script src="/static/js/nav.js?v=6"></script>
 <script src="/static/js/map.js?v=7"></script>
 <script src="/static/js/map3d.js?v=3"></script>
 <script src="/static/js/tables.js?v=5"></script>

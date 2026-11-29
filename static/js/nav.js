@@ -1,10 +1,16 @@
 /* ===== ĐIỀU HƯỚNG CHÍNH ===== */
-let toolTab='charts';
-function enter(){$('cover').style.display='none';$('app').style.display='flex';go('map');}
-function leave(){$('app').style.display='none';$('cover').style.display='flex';}
+const SS={
+ get(k){try{return sessionStorage.getItem(k);}catch(e){return null;}},
+ set(k,v){try{sessionStorage.setItem(k,v);}catch(e){}},
+ del(k){try{sessionStorage.removeItem(k);}catch(e){}}
+};
+let toolTab=SS.get('tool')||'charts';
+function enter(v='map'){$('cover').style.display='none';$('app').style.display='flex';SS.set('inApp','1');go(v);}
+function leave(){$('app').style.display='none';$('cover').style.display='flex';SS.del('inApp');SS.del('view');}
 function go(v){
  if(!isAdmin()&&['auto','users'].includes(v))v='map';          // Tự động hóa + Quản lý người dùng: chỉ Admin
  if(!hasAcc()&&['stats','tools'].includes(v))v='map';          // Thống kê + Công cụ: cần tài khoản (Thành viên hoặc Admin)
+ SS.set('view',v);
  clearInterval(auTimer);
  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
  document.querySelectorAll('header [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
@@ -21,9 +27,9 @@ function toggleScale(on){const p=$('scalePanel'),b=$('scaleBtn');
  try{localStorage.setItem('scaleOn',on?'1':'0');}catch(e){}}
 
 /* trang Công cụ (biểu đồ so sánh · kiểm chứng & dự báo · dữ liệu & xuất file · lịch sử & ảnh · phân tích) */
-function setTool(t){toolTab=t;
+function setTool(t){toolTab=t;SS.set('tool',t);
  document.querySelectorAll('#toolseg button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  document.querySelectorAll('.tool-pane').forEach(p=>p.classList.toggle('on',p.id==='tp-'+t));
  if(t==='valid')valid();
- if(t==='ana'){loadRegions();drawAna();}   // HÀNH ĐỘNG 2: tải phường/xã theo nhu cầu; có cache thì lấy ngay
+ if(t==='ana'){loadRegions();drawAna();}   // tải phường/xã theo nhu cầu; có cache thì lấy ngay
  if(t==='hist')loadRuns();}

@@ -107,4 +107,7 @@ document.addEventListener('keydown',e=>{
  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
 });
-window.addEventListener('load',refreshAuth);
+window.addEventListener('load',async()=>{
+ await refreshAuth();
+ if(SS.get('inApp')==='1')enter(SS.get('view')||'map');   // F5: quay lại đúng mục đang xem
+});

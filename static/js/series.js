@@ -127,3 +127,69 @@ function drawForecast(){
  el.innerHTML='<table><thead><tr><th>Năm</th><th>LST (°C)</th><th>NDVI</th><th>TVDI</th></tr></thead><tbody>'+
   forecast().map(q=>`<tr><td>${q.y}</td><td>${f(q.LST,2)} ± ${f(q.LSTsd,2)}</td><td>${f(q.NDVI,3)} ± ${f(q.NDVIsd,3)}</td><td>${f(q.TVDI,3)} ± ${f(q.TVDIsd,3)}</td></tr>`).join('')+'</tbody></table>';
 }
+
+/* ===== ĐỐI CHIẾU TOÀN BỘ: bước 1 (chuỗi năm) + bước 2 (theo pixel, mọi năm) — chỉ Admin ===== */
+let vAllRows=[];
+const VPC=[T('nam','Năm'),T('idx','Chỉ số'),T('ref','Tham chiếu'),N('n','n',0),T('rci','r [KTC 95%]'),N('r2','R²'),
+ N('rmse','RMSE',3),N('mae','MAE',3),N('bias','Bias',3),T('nx','Nhận xét')];
+const VPX=[{k:'nam',l:'Nam'},{k:'idx',l:'Chi_so'},{k:'ref',l:'Tham_chieu'},{k:'n',l:'n'},{k:'r',l:'r'},{k:'rlo',l:'r_KTC_thap'},
+ {k:'rhi',l:'r_KTC_cao'},{k:'r2',l:'R2'},{k:'rmse',l:'RMSE'},{k:'mae',l:'MAE'},{k:'bias',l:'Bias'},{k:'slope',l:'Do_doc'},{k:'nx',l:'Nhan_xet'}];
+const vTbl=(c,r)=>{sortKey=null;return tbl(c,r).replace('<table>','<table class="v">');};
+function vExport(){csv('doi_chieu_pixel_moi_nam.csv',VPX,vAllRows);}
+
+async function validAll(){
+ if(needAdmin())return;
+ const m=$('vmsg'),btns=['vbtn','vbtn2','vbtn3'].map($),cloud=$('c').value,
+  ys=yearRows.length?yearRows.map(r=>r.Nam):Array.from({length:Y-2015},(_,i)=>2016+i),S=[],cases=[];
+ btns.forEach(b=>b.disabled=true);m.className='msg';
+ vCh.forEach(c=>c.destroy());vCh=[];vAllRows=[];$('vsc').innerHTML='';$('vtab').innerHTML='';$('vtab2').innerHTML='';
+ try{
+  /* ---- BƯỚC 1: chuỗi năm, Landsat so với MODIS ---- */
+  for(let i=0;i<ys.length;i++){
+   m.textContent=`Bước 1/2 · chuỗi năm: năm ${ys[i]} (${i+1}/${ys.length})...`;
+   try{S.push(await J(`/api/validate/city?year=${ys[i]}&cloud=${cloud}`));}catch(e){S.push({year:ys[i],error:e.message});}}
+  const G=S.filter(r=>!r.error&&r.LST&&r.LST.web!=null&&r.LST.ref!=null&&r.NDVI&&r.NDVI.web!=null&&r.NDVI.ref!=null),bad=S.length-G.length;
+  if(G.length>=4){
+   const rows=['LST','NDVI'].map(k=>{const web=G.map(r=>r[k].web),ref=G.map(r=>r[k].ref),n=G.length,d=web.map((v,i)=>v-ref[i]);
+    let same=0;for(let i=1;i<n;i++)if(Math.sign(web[i]-web[i-1])===Math.sign(ref[i]-ref[i-1]))same++;
+    return {k,n,r:pearson(ref,web),rmse:Math.sqrt(d.reduce((s,v)=>s+v*v,0)/n),bias:d.reduce((s,v)=>s+v,0)/n,dir:`${same}/${n-1} năm`,web,ref};});
+   $('vtab').innerHTML='<h4 class="tx-t">Bước 1 · Đối chiếu chuỗi năm (trung bình toàn thành phố)</h4>'+
+    '<table class="v"><thead><tr><th>Chỉ số</th><th>Tham chiếu</th><th>Số năm</th><th>r (TB năm)</th><th>RMSE</th><th>Bias</th><th>Năm biến động cùng chiều</th></tr></thead><tbody>'+
+    rows.map(x=>`<tr><td><b>${x.k}</b></td><td>${x.k==='LST'?'MODIS MOD11A1 (cùng ngày)':'MODIS MOD13Q1'}</td><td>${x.n}</td><td>${vf(x.r)}</td><td>${vf(x.rmse,x.k==='LST'?2:3)}</td><td>${vf(x.bias,x.k==='LST'?2:3)}</td><td>${x.dir}</td></tr>`).join('')+'</tbody></table>';
+   const cs=vCanvases('vsc',2,420);
+   rows.forEach((x,i)=>vCh.push(new Chart(cs[i],{type:'line',data:{labels:G.map(r=>String(r.year)),datasets:[
+    {label:'Landsat (web)',data:x.web,borderColor:'#d32f2f',backgroundColor:'#d32f2f'},
+    {label:x.k==='LST'?'MODIS MOD11A1':'MODIS MOD13Q1',data:x.ref,borderColor:'#1565c0',backgroundColor:'#1565c0'}]},
+    options:{plugins:{title:{display:true,text:`${x.k} trung bình toàn thành phố theo năm (cùng pixel hợp lệ)`}}}})));
+  }else{
+   $('vtab').innerHTML='<div class="empty">Bước 1: cần tối thiểu 4 năm có đủ dữ liệu để đối chiếu chuỗi.'+(bad?' Lỗi: '+esc(S.filter(r=>r.error).map(r=>r.year+': '+r.error).join(' | ')):'')+'</div>';
+  }
+
+  /* ---- BƯỚC 2: theo pixel, từng năm, 5 bộ tham chiếu ---- */
+  for(let i=0;i<ys.length;i++){
+   m.textContent=`Bước 2/2 · theo pixel: năm ${ys[i]} (${i+1}/${ys.length}), lần đầu mỗi năm có thể mất vài phút...`;
+   try{const D=await J(`/api/validate?year=${ys[i]}&cloud=${cloud}`);D.cases.forEach(c=>cases.push({year:ys[i],c}));}
+   catch(e){cases.push({year:ys[i],err:e.message});}}
+  vAllRows=cases.filter(x=>x.c).map(({year,c})=>{const x=c.m,d=c.idx==='LST'?2:3;
+   if(!x)return {nam:year,idx:c.idx,ref:c.title,nx:c.error||'Không đủ cặp pixel'};
+   return {nam:year,idx:c.idx,ref:c.title,n:x.n,r:x.r,rlo:x.ci?x.ci[0]:null,rhi:x.ci?x.ci[1]:null,rci:`${vf(x.r)} [${x.ci?vf(x.ci[0],2)+' ; '+vf(x.ci[1],2):'–'}]`,
+    r2:x.r2,rmse:c.mode==='agree'?x.rmse:null,mae:c.mode==='agree'?x.mae:null,bias:c.mode==='agree'?x.bias:null,slope:x.slope,nx:vRemark(c,x)};});
+  /* tổng hợp theo từng cặp đối chiếu */
+  const byK={};cases.filter(x=>x.c&&x.c.m).forEach(({year,c})=>{(byK[c.kind]=byK[c.kind]||{c,L:[]}).L.push(c.m);});
+  const sum=Object.values(byK).map(({c,L})=>{const rs=L.map(q=>q.r),n=L.length,avg=a=>a.reduce((s,v)=>s+v,0)/a.length,d=c.idx==='LST'?2:3;
+   let kq;
+   if(c.mode==='agree')kq=`Bias TB ${vf(avg(L.map(q=>q.bias)),d)} ${c.unit}; RMSE TB ${vf(avg(L.map(q=>q.rmse)),d)} ${c.unit}; độ dốc TB ${vf(avg(L.map(q=>q.slope)),2)}`;
+   else{const ok=L.filter(q=>c.expect<0?q.r<0:q.r>0).length;kq=`${ok}/${n} năm có r cùng chiều kỳ vọng vật lý`;}
+   return {ten:c.title,ny:n,rm:avg(rs),rmin:Math.min(...rs),rmax:Math.max(...rs),kq};});
+  const fail=cases.filter(x=>x.err||(x.c&&!x.c.m));
+  $('vtab2').innerHTML='<h4 class="tx-t">Bước 2 · Tổng hợp theo từng cặp đối chiếu (mọi năm)</h4>'+
+   (sum.length?vTbl([T('ten','Cặp đối chiếu'),N('ny','Số năm',0),N('rm','r trung bình'),N('rmin','r nhỏ nhất'),N('rmax','r lớn nhất'),T('kq','Kết quả tính từ số liệu')],sum):'<div class="empty">Không có kết quả nào.</div>')+
+   '<h4 class="tx-t">Bước 2 · Chi tiết từng năm</h4>'+
+   (vAllRows.length?vTbl(VPC,[...vAllRows].sort((a,b)=>String(a.idx+a.ref).localeCompare(String(b.idx+b.ref))||a.nam-b.nam)):'')+
+   '<div class="au-vecrow"><button class="tool" onclick="vExport()">⬇ Tải CSV đối chiếu theo pixel (mọi năm)</button></div>';
+  m.className=fail.length?'msg err':'msg ok';
+  m.textContent=`Hoàn tất ${ys.length} năm · bước 1: ${G.length} năm đủ dữ liệu · bước 2: ${vAllRows.filter(r=>r.r!=null).length}/${ys.length*5} cặp có kết quả`+
+   (fail.length?` · ${fail.length} mục lỗi: `+fail.slice(0,3).map(x=>`${x.year}: ${x.err||'thiếu cặp pixel'}`).join(' | '):'')+'.';
+ }catch(e){m.className='msg err';m.textContent='Lỗi: '+e.message;}
+ finally{btns.forEach(b=>b.disabled=false);}
+}

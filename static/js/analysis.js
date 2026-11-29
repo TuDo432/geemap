@@ -91,3 +91,19 @@ function drawAna(ID={y:'anY',s:'ansum',w:'anw'}){
   (wmax===2?'Có chỉ báo ở mức cảnh báo, nên xem chi tiết bên dưới và đối chiếu với điều kiện thực địa.':wmax===1?'Có một số chỉ báo cần lưu ý nhưng chưa nghiêm trọng.':'Các chỉ báo hiện ổn định.')+'</div>';
  w.innerHTML='<table class="v"><thead><tr><th>Tình huống</th><th>Kết quả</th><th>Mức</th><th>Đánh giá</th><th>Khuyến nghị</th></tr></thead><tbody>'+
   out.map(r=>`<tr><td><b>${r.tt}</b></td><td>${r.kq}</td><td><span class="badge" style="background:${SEV[r.sev][1]}">${SEV[r.sev][0]}</span></td><td>${r.dg}</td><td>${r.kn}</td></tr>`).join('')+'</tbody></table>';}
+
+  /* nút "Phân tích lại": tải lại số liệu mới nhất từ CSDL rồi phân tích, có báo trạng thái */
+async function reAna(){
+ const b=$('anBtn'),m=$('anmsg');
+ b.disabled=true;m.className='msg';m.textContent='Đang tải lại số liệu và phân tích...';
+ try{
+  yearRows=await J('/api/timeseries');
+  try{monthRows=await J('/api/monthly');}catch(e){}
+  try{await loadRegions();}catch(e){}
+  drawAna();
+  const t=new Date().toLocaleTimeString('vi-VN');
+  m.className='msg ok';
+  m.textContent=`Đã phân tích lại lúc ${t} · ${yearRows.length} năm dữ liệu (${yearRows.length?yearRows[0].Nam+'–'+yearRows[yearRows.length-1].Nam:'–'}) · ${anaRows.length} tình huống.`;
+ }catch(e){m.className='msg err';m.textContent='Lỗi: '+e.message;}
+ finally{b.disabled=false;}
+}

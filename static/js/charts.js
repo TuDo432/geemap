@@ -3,7 +3,7 @@ const CH={col:'Cột: so sánh giá trị trung bình LST, NDVI, TVDI giữa to�
  sca:'Phân tán: quan hệ NDVI–LST trên các ô lưới, màu điểm thể hiện TVDI; đường hồi quy kèm r và R².',
  box:'Hộp: phân bố Min, Q1, trung vị, Q3, Max của chỉ số được chọn theo khu vực (tính trên pixel).',
  bub:'Bong bóng: trục X NDVI, trục Y LST, kích thước bong bóng = TVDI, mỗi màu là một khu vực.',
- rad:'Radar: so sánh tổng hợp LST, NDVI, TVDI giữa các khu vực (chuẩn hóa 0–1 theo thang màu). Chưa có trục NDWI, Albedo.',
+ rad:'Radar: so sánh tổng hợp LST, NDVI, TVDI giữa các khu vực (chuẩn hóa 0–1 theo thang màu).',
  his:'Histogram: phân bố tần suất pixel của chỉ số được chọn trên toàn khu vực nghiên cứu.',
  tri:'Tam giác TVDI: không gian Ts–NDVI với biên khô (đỏ) và biên ướt (xanh).'};
 const ZC=['#455a64','#e53935','#1e88e5','#43a047'];let cc=[];
