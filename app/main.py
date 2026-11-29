@@ -154,24 +154,19 @@ def _save_regions(run_id, y, cloud):      # KetQua_Vung: số liệu + mức đ�
             c.execute(text("INSERT INTO HeSo_TinhToan(Ma_LuotQuet,Nam,Thang_Nam,Ten_HeSo,GiaTri,DonVi) VALUES(:r,:y,NULL,:t,:v,:u)"),
                       [dict(r=run_id, y=y, t=t, v=v, u=u) for t, v, u in he])
 
-def _save_images(run_id, y, cloud):       # Anh_KetQua: PNG liên tục (3 chỉ số) + PNG phân loại (LST, TVDI)
-    folder = os.path.join("exports", "maps", str(run_id)); os.makedirs(folder, exist_ok=True)
+def _save_images(run_id, y, cloud):       # Anh_KetQua: PNG liên tục (3 chỉ số) + PNG phân loại (LST, TVDI), lưu thẳng vào SQL
     for idx in INDICES:
         for classify in ((False, True) if idx != "NDVI" else (False,)):
             cls = _classes(idx) if classify else []
             data, vis, bbox = g.snapshot_png(idx, y, cloud, [(k["lo"], k["hi"], k["color"]) for k in cls] or None)
-            path = os.path.join(folder, f"{idx}_{y}_{'phanloai' if classify else 'lientuc'}.png")
-            with open(path, "wb") as fh:
-                fh.write(data)
             w, h = struct.unpack(">II", data[16:24])
             with engine.begin() as c:
                 c.execute(text("INSERT INTO Anh_KetQua(Ma_LuotQuet,Nam,Thang_Nam,Chi_So,Che_Do_HienThi,Gia_Tri_Min,Gia_Tri_Max,"
                                "Bang_Mau_JSON,Rong_px,Cao_px,BBox,Dinh_Dang,DuongDan_File,NoiDung_Anh,Ma_Hash) "
-                               "VALUES(:r,:y,NULL,:i,:cd,:mn,:mx,:js,:w,:h,:bb,'PNG',:p,:img,:hs)"),
+                               "VALUES(:r,:y,NULL,:i,:cd,:mn,:mx,:js,:w,:h,:bb,'PNG',NULL,:img,:hs)"),
                           dict(r=run_id, y=y, i=idx, cd="Phân loại" if classify else "Liên tục", mn=vis["min"], mx=vis["max"],
                                js=json.dumps({"vis": vis, "classes": cls}, ensure_ascii=False), w=w, h=h, bb=bbox,
-                               p=path, img=data, hs=hashlib.sha256(data).hexdigest()))
-
+                               img=data, hs=hashlib.sha256(data).hexdigest()))
 def _save_months(run_id, y, rows):        # theo tháng: bản mới nhất + KetQua_ThongKe (có Thang_Nam)
     ok = [r for r in rows if all(r["stats"][b]["mean"] is not None for b in INDICES)]
     legacy = [dict(ym=r["ym"], y=y, lst=round(r["stats"]["LST"]["mean"], 2), ndvi=round(r["stats"]["NDVI"]["mean"], 3),
@@ -186,7 +181,7 @@ def _save_months(run_id, y, rows):        # theo tháng: bản mới nhất + Ke
             c.execute(text("INSERT INTO KetQua_ThongKe(Ma_LuotQuet,Nam,Thang_Nam,Chi_So,TrungBinh,Gia_Tri_Min,Gia_Tri_Max,Do_Lech_Chuan,So_Pixel,So_Anh) "
                            "VALUES(:r,:y,:ym,:i,:m,:mn,:mx,:sd,:n,:na)"), ks)
 
-def _scan(start, end, cloud, mode):
+def _scan(start, end, cloud, mode, save_images=True):
     t0 = time.time()
     try:
         with engine.begin() as c:
@@ -212,8 +207,9 @@ def _scan(start, end, cloud, mode):
             d = g.year_data(y, cloud); _save_year(run_id, y, d); JOB["ok"] += 1
         except Exception as e:
             log.exception(f"Lỗi năm {y}"); JOB["errors"].append(f"{y}: {e}"); JOB["done"] += 1; continue
-        steps = [("thống kê", lambda: _save_history(run_id, y, d)), ("vùng", lambda: _save_regions(run_id, y, cloud)),
-                 ("ảnh bản đồ", lambda: _save_images(run_id, y, cloud))]
+        steps = [("thống kê", lambda: _save_history(run_id, y, d)), ("vùng", lambda: _save_regions(run_id, y, cloud))]
+        if save_images:
+            steps.append(("ảnh bản đồ", lambda: _save_images(run_id, y, cloud)))
         if mode == "month":
             steps.append(("theo tháng", lambda: _save_months(run_id, y, g.month_data(y, cloud))))
         for label, fn in steps:
@@ -433,13 +429,18 @@ def run_images(rid: int):
               "FROM Anh_KetQua WHERE Ma_LuotQuet=:r ORDER BY Nam,Chi_So,Che_Do_HienThi", r=rid)
 
 @app.get("/api/image/{aid}")
-def image(aid: int):
+def image(aid: int, download: bool = False):
     with engine.connect() as c:
-        row = c.execute(text("SELECT NoiDung_Anh,DuongDan_File FROM Anh_KetQua WHERE Ma_AnhKetQua=:a"), dict(a=aid)).first()
+        row = c.execute(text("SELECT NoiDung_Anh,DuongDan_File,Chi_So,Nam,Che_Do_HienThi FROM Anh_KetQua WHERE Ma_AnhKetQua=:a"),
+                        dict(a=aid)).first()
     if not row: raise HTTPException(404, "Không có ảnh")
     data = bytes(row[0]) if row[0] else (open(row[1], "rb").read() if row[1] and os.path.exists(row[1]) else None)
     if not data: raise HTTPException(404, "Không có dữ liệu ảnh")
-    return Response(content=data, media_type="image/png")
+    headers = {"Cache-Control": "public, max-age=86400"}
+    if download:
+        kind = "phanloai" if row[4] == "Phân loại" else "lientuc"
+        headers["Content-Disposition"] = f'attachment; filename="{row[2]}_{row[3]}_{kind}.png"'
+    return Response(content=data, media_type="image/png", headers=headers)
 
 # ---------- TỰ ĐỘNG HÓA: theo dõi ảnh Landsat mới -> tự quét + chụp nhanh + đánh giá ----------
 AUTO = dict(checking=False, last_check=None, next_check=None, last_msg="Chưa chạy", last_error=None)
@@ -528,12 +529,20 @@ def _auto_cycle(source="Tự động", force=False):
             g.invalidate(y)
             JOB.update(running=True, done=0, total=1, ok=0, errors=[], run_id=None, msg=f"Tự động: quét lại mùa khô {y}...")
             started = True
-            _scan(y, y, cloud, "month")          # chạy đồng bộ trong luồng nền này
+            _scan(y, y, cloud, "month", save_images=(source != "Tự động"))
+            if source == "Tự động":
+                try:
+                    with engine.begin() as c:
+                        c.execute(text("UPDATE LichSu_QuetDuLieu SET Ghi_Chu='Tự động: chỉ lưu số liệu, không lưu ảnh' WHERE Ma_LuotQuet=:i"),
+                                  dict(i=JOB["run_id"]))
+                except Exception:
+                    log.exception("Không ghi được ghi chú lượt quét tự động")
             run = JOB["run_id"]
             if JOB["ok"] == 1:
                 ev, new = "QUET_NAM", _year_means(y)
                 if new:
-                    sev, d, note = _assess(old, new); mu = MUC[sev]
+                    sev, d, note = _assess(old, new)
+                    mu = MUC[sev]
                 if JOB["errors"]:
                     st, note = "Một phần", note + " · Lỗi phụ: " + " | ".join(JOB["errors"])[:300]
             else:
@@ -543,9 +552,11 @@ def _auto_cycle(source="Tự động", force=False):
             try:
                 s = _auto_snapshot(int(cfg["CUA_SO_NGAY"]))
                 snap_note = f"Chụp nhanh {s['from']} → {s['to']} ({s['n_images']} ảnh)."
-                if ev == "KIEM_TRA": ev = "ANH_MOI"
+                if ev == "KIEM_TRA":
+                    ev = "ANH_MOI"
             except Exception as e:
-                log.exception("Chụp nhanh lỗi"); snap_note = f"Chụp nhanh lỗi: {e}"
+                log.exception("Chụp nhanh lỗi")
+                snap_note = f"Chụp nhanh lỗi: {e}"
         if ev == "ANH_MOI":
             note = ("Mốc theo dõi đầu tiên. " if prev is None else
                     "Có ảnh mới nhưng không làm đổi tổ hợp mùa khô (ngoài mùa khô hoặc mây ≥ ngưỡng), số liệu năm giữ nguyên. ") + snap_note
@@ -557,13 +568,16 @@ def _auto_cycle(source="Tự động", force=False):
               mu=mu, dl=_f(d.get("LST")), dn=_f(d.get("NDVI")), dt=_f(d.get("TVDI")), note=note[:1000])
         AUTO["last_msg"] = f"{EVN.get(ev, ev)}: {note[:140]}"
     except Exception as e:
-        log.exception("Vòng tự động lỗi"); AUTO["last_error"] = str(e)
-        try: _alog(src=source, ev="LOI", y=y, st="Lỗi", note=str(e)[:500])
-        except Exception: pass
+        log.exception("Vòng tự động lỗi")
+        AUTO["last_error"] = str(e)
+        try:
+            _alog(src=source, ev="LOI", y=y, st="Lỗi", note=str(e)[:500])
+        except Exception:
+            pass
     finally:
-        if started: JOB["running"] = False
+        if started:
+            JOB["running"] = False
         AUTO.update(checking=False, last_check=datetime.now().isoformat(timespec="seconds"))
-
 EVN = {"KIEM_TRA": "Không có ảnh mới", "ANH_MOI": "Có ảnh mới", "QUET_NAM": "Đã quét lại năm", "LOI": "Lỗi"}
 
 def _auto_loop():
