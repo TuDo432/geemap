@@ -1,0 +1,69 @@
+/* ===== TOAST: thông báo không chặn luồng (thay alert) ===== */
+#toasts {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 6000;                 /* trên modal đăng nhập (5000) */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(480px, calc(100vw - 24px));
+  pointer-events: none;          /* chỉ bản thân toast nhận chuột */
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 12px;
+  border-left: 5px solid #1a73e8;
+  background: #0b2a4a;
+  color: #fff;
+  font-size: 14.5px;
+  line-height: 1.45;
+  box-shadow: 0 8px 28px rgba(4, 20, 41, .40);
+  animation: toast-in .2s ease-out;
+}
+.toast > span { flex: 1; }
+.toast.ok   { border-left-color: #43a047; }
+.toast.warn { border-left-color: #f9a825; }
+.toast.err  { border-left-color: #e53935; }
+.toast.out  { opacity: 0; transform: translateY(8px); transition: opacity .18s, transform .18s; }
+
+.toast-act {
+  flex: none;
+  margin: 0;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  color: #0b2a4a;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toast-act:hover { background: #e3edf8; }
+.toast-x {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #cfe0f3;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.toast-x:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+.toast :focus-visible { outline: 3px solid #4fa3ff; outline-offset: 2px; }
+
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+  .toast.out { transition: none; }
+}
