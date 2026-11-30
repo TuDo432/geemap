@@ -1,6 +1,6 @@
 """Chạy phân tích học máy OFFLINE (không chạy trong web): GEE -> ML_ChuoiVung -> phân tích -> ML_* (PostgreSQL).
 
-Cách chạy (tại thư mục gốc, sau khi đã chạy sql/ml_schema.sql và sql/tvdi_gop.sql):
+Cách chạy (tại thư mục gốc, sau khi đã chạy sql/webgis_schema.sql):
     python scripts/run_ml.py                        # trích xuất 2016 -> năm hiện tại rồi phân tích
     python scripts/run_ml.py --skip-extract         # chỉ phân tích lại từ dữ liệu đã có trong ML_ChuoiVung
     python scripts/run_ml.py --start 2016 --end 2025 --cloud 30

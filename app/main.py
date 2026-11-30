@@ -208,7 +208,7 @@ def _scan(start, end, cloud, mode, save_images=True):
                 c.execute(text("UPDATE LuotQuet_ThamSo SET GiaTri_TaiThoiDiem=:v WHERE Ma_LuotQuet=:i AND Ma_ThongSo=:k"), dict(v=v, i=run_id, k=k))
     except Exception as e:
         log.exception("DB error")
-        JOB.update(running=False, msg=f"Không ghi được lịch sử quét: {e} (đã chạy WebGIS_bosung_pg.sql chưa?)"); return
+        JOB.update(running=False, msg=f"Không ghi được lịch sử quét: {e} (đã chạy sql/webgis_schema.sql chưa?)"); return
     for y in range(start, end + 1):
         JOB["msg"] = f"Đang xử lý năm {y} ({JOB['done']+1}/{JOB['total']})..."
         try:
@@ -271,7 +271,7 @@ def monthly():
                 "SELECT Thang_Nam,Nam,LST_TrungBinh,NDVI_TrungBinh,TVDI_Gop AS TVDI_TrungBinh,SoAnh "
                 "FROM ChiSo_MoiTruong_TheoThang WHERE Ma_KhuVuc=:k AND TVDI_Gop IS NOT NULL ORDER BY Thang_Nam"), dict(k=REGION))]
     except Exception:
-        log.exception("Chưa có bảng ChiSo_MoiTruong_TheoThang? Hãy chạy WebGIS_bosung_pg.sql"); return []
+        log.exception("Chưa có bảng ChiSo_MoiTruong_TheoThang? Hãy chạy sql/webgis_schema.sql"); return []
 
 @app.get("/api/geotiff")
 def geotiff(request: Request, index: str, year: int = Query(..., ge=2014, le=THIS_YEAR), cloud: int = Query(30, ge=0, le=100)):

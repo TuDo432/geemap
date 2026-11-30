@@ -303,7 +303,7 @@ def pooled_edges(cloud_max=30):
             row = c.execute(text("SELECT A,B,Ts_Min,So_Khoang,Nam_Tu,Nam_Den FROM TVDI_BienGop WHERE Nguong_May=:m"),
                             dict(m=cloud_max)).first()
     except Exception:
-        log.exception("Không đọc được TVDI_BienGop (đã chạy sql/tvdi_gop.sql chưa?)")
+        log.exception("Không đọc được TVDI_BienGop (đã chạy sql/webgis_schema.sql chưa?)")
         row = None
     if row:
         return _put(key, dict(a=row[0], b=row[1], tmin=row[2], bins=row[3], nam_tu=row[4], nam_den=row[5]))

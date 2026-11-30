@@ -17,7 +17,7 @@ def _rows(sql, **p):
             return [dict(r._mapping) for r in c.execute(text(sql), p)]
     except Exception as e:
         msg = str(getattr(e, "orig", e)).splitlines()[0]
-        raise HTTPException(500, f"Lỗi CSDL học máy: {msg} (đã chạy sql/ml_schema.sql chưa?)")
+        raise HTTPException(500, f"Lỗi CSDL học máy: {msg} (đã chạy sql/webgis_schema.sql chưa?)")
 
 
 def _run(run: Optional[int]) -> int:

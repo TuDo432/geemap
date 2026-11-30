@@ -41,7 +41,7 @@ async function loadAuto(){
   if((auLastId!==undefined&&id!==auLastId)||(auWas&&!busy))loadAll();   // có lượt tự quét mới: làm mới các tab khác
   auLastId=id;auWas=busy;
   if(m.classList.contains('err')){m.className='msg';m.textContent='';}
- }catch(e){m.className='msg err';m.textContent='Không đọc được dữ liệu tự động hóa: '+e.message+' (đã chạy WebGIS_tudong.sql chưa?)';}}
+ }catch(e){m.className='msg err';m.textContent='Không đọc được dữ liệu tự động hóa: '+e.message+' (đã chạy sql/webgis_schema.sql chưa?)';}}
 async function auVec(kind){if(needAdmin())return;const m=$('auMsg');m.className='msg';m.textContent='Đang tạo vector...';
  try{const d=await J(`/api/auto/vector?kind=${kind}&days=${$('auW').value}&cloud=60`);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/geo+json'}));

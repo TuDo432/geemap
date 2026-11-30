@@ -172,7 +172,7 @@ def register(body: RegisterIn, request: Request):
     except IntegrityError:
         raise HTTPException(409, "Tên đăng nhập đã tồn tại.")
     except Exception:
-        raise HTTPException(500, "Không ghi được tài khoản (đã chạy sql/users.sql chưa?)")
+        raise HTTPException(500, "Không ghi được tài khoản (đã chạy sql/webgis_schema.sql chưa?)")
     _REG[ip] = hist + [now]
     _audit(request, f"Đăng ký tài khoản: {u}")
     return {"ok": True, "detail": "Đã gửi yêu cầu. Tài khoản sẽ dùng được sau khi Admin duyệt."}
@@ -199,7 +199,7 @@ def login(body: LoginIn, request: Request, response: Response):
             row = c.execute(text("SELECT Ten_DangNhap,Mat_Khau_Hash,Trang_Thai,Ho_Ten FROM TaiKhoan "
                                  "WHERE lower(Ten_DangNhap)=lower(:u)"), dict(u=u)).first()
     except Exception:
-        raise HTTPException(503, "Chưa có bảng TaiKhoan (chạy sql/users.sql).")
+        raise HTTPException(503, "Chưa có bảng TaiKhoan (chạy sql/webgis_schema.sql).")
     ok_p = _check_pw(body.password, row[1] if row else DUMMY_HASH)
     if not row or not ok_p:
         _fail(ip); _audit(request, "Đăng nhập thành viên THẤT BẠI")

@@ -23,7 +23,7 @@ function emptyMsg(isY){
   :'Dữ liệu theo tháng chưa được quản trị viên cập nhật.';
  return isY
   ?'Chưa có dữ liệu. <a href="#" onclick="openScan();return false">Mở mục Quét chuỗi thời gian →</a>'
-  :'Chưa có dữ liệu theo tháng. <a href="#" onclick="openScan();return false">Quét lại ở chế độ “Chuỗi năm + chuỗi tháng” →</a> (nếu báo thiếu bảng, chạy progis_bosung.sql).';
+  :'Chưa có dữ liệu theo tháng. <a href="#" onclick="openScan();return false">Quét lại ở chế độ “Chuỗi năm + chuỗi tháng” →</a> (nếu báo thiếu bảng, chạy sql/webgis_schema.sql).';
 }
 
 function drawSeries(){

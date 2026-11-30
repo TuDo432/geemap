@@ -48,7 +48,7 @@ async function loadUsers(){
  if(!isAdmin())return;
  const m=$('usMsg');m.className='msg tx-status';m.textContent='';
  try{usRows=await J('/api/admin/users');usDraw();usCount();}
- catch(e){m.className='msg tx-status err';m.textContent='Lỗi: '+e.message+' (đã chạy sql/users.sql chưa?)';}
+ catch(e){m.className='msg tx-status err';m.textContent='Lỗi: '+e.message+' (đã chạy sql/webgis_schema.sql chưa?)';}
 }
 
 async function usAct(id,act){

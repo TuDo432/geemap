@@ -14,18 +14,18 @@ for k in ("GEE_PROJECT", "GEE_ASSET", "GEE_OUTLINE", "DB_URL"):
     assert os.getenv(k), f"Thiếu biến {k} trong .env"
     print("  OK", k)
 
-step(2, "Kết nối PostgreSQL + kiểm tra bảng của WebGIS.sql")
+step(2, "Kết nối PostgreSQL + kiểm tra bảng của sql/webgis_schema.sql")
 from sqlalchemy import text
 from app.db import engine
 need = ["RanhGioi_HanhChinh", "PhanCap_UHI_Khohan", "Anh_VeTinh", "LichSu_QuetDuLieu",
         "ChiSo_MoiTruong_TheoNam", "BaoCao_ThongKe", "ChiTiet_BaoCao", "NhatKy_ThaoTac",
-        "ThongSo_KyThuat", "LuotQuet_ThamSo", "KetQua_ThongKe", "HeSo_TinhToan", "KetQua_Vung", "Anh_KetQua", "ChiSo_MoiTruong_TheoThang"]
+        "ThongSo_KyThuat", "LuotQuet_ThamSo", "KetQua_ThongKe", "HeSo_TinhToan", "KetQua_Vung", "Anh_KetQua", "ChiSo_MoiTruong_TheoThang", "ChiSo_MoiTruong_TheoThang", "TVDI_BienGop"]
 with engine.connect() as c:
     print("  Database:", c.execute(text("SELECT current_database()")).scalar())
     have = {r[0].lower() for r in c.execute(text("SELECT table_name FROM information_schema.tables WHERE table_schema='public'"))}
     miss = [t for t in need if t.lower() not in have]
-    assert not miss, f"Thiếu bảng {miss} - hãy chạy WebGIS.sql, WebGIS_bosung_pg.sql và kiểm tra DB_URL trỏ đúng geegis"
-    print("  Đủ các bảng (gồm bảng bổ sung). Số mức phân cấp:", c.execute(text("SELECT COUNT(*) FROM PhanCap_UHI_Khohan")).scalar(), "(cần 9)")
+    assert not miss, f"Thiếu bảng {miss} - hãy chạy: psql -d geegis -f sql/webgis_schema.sql và kiểm tra DB_URL trỏ đúng geegis"
+    print("  Đủ các bảng của webgis_schema.sql. Số mức phân cấp:", c.execute(text("SELECT COUNT(*) FROM PhanCap_UHI_Khohan")).scalar(), "(cần 9)")
 
 step(3, "Khởi tạo GEE + kiểm tra asset ranh giới/lưới")
 from app import gee_service as g
