@@ -1,3 +1,0 @@
-git add .
-git commit -m "Cập nhật mã nguồn mới"
-git push origin main
