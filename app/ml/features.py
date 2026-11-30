@@ -23,9 +23,8 @@ def _extra(img):
     alb = sr.expression("0.356*B + 0.130*R + 0.373*N + 0.085*S1 + 0.072*S2 - 0.0018",
                         {"B": sr.select("SR_B2"), "R": sr.select("SR_B4"), "N": sr.select("SR_B5"),
                          "S1": sr.select("SR_B6"), "S2": sr.select("SR_B7")}).rename("ALBEDO")
-    base = prep(img)                                          # NDVI + LST, đã lọc QA_PIXEL/QA_RADSAT
-    return base.addBands(ndbi.addBands(mndwi).addBands(alb).updateMask(base.select("NDVI").mask()))
-
+    base = ee.Image(prep(img))
+    return ee.Image(base.addBands(ndbi.addBands(mndwi).addBands(alb).updateMask(base.select("NDVI").mask())))
 
 def _static():
     dem = ee.Image("NASA/NASADEM_HGT/001").select("elevation")
@@ -93,6 +92,7 @@ def extract(start, end, cloud=30, progress=lambda msg: None):
                 n_rows += len(rows)
             except Exception as e:                            # một năm lỗi không làm hỏng các năm khác
                 errors.append(f"{y}: {e}")
+                progress(f"LỖI năm {y}: {str(e)[:300]}")          # in ra màn hình để biết nguyên nhân
         store.finish_run(run, "Thành công" if not errors else "Một phần", "; ".join(errors)[:1000])
     except Exception as e:
         store.finish_run(run, "Thất bại", str(e)[:1000])
