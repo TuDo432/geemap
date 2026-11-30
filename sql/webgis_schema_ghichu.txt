@@ -1,0 +1,116 @@
+HƯỚNG DẪN CƠ SỞ DỮ LIỆU - WebGIS theo dõi nhiệt độ, thảm xanh và khô hạn TP.HCM
+==============================================================================
+
+File sql/webgis_schema.sql tạo toàn bộ cơ sở dữ liệu PostgreSQL cho hệ thống:
+bảng số liệu, lịch sử quét, tự động hóa, tài khoản và học máy.
+
+
+1. YÊU CẦU
+   - PostgreSQL 15 trở lên
+   - Python 3.10+ và tài khoản Google Earth Engine (đã có project)
+   - Đã chuẩn bị ranh giới hành chính (xem mục 4)
+
+
+2. TẠO CƠ SỞ DỮ LIỆU
+   Bước 1. Tạo database rỗng:
+       createdb geegis
+   Bước 2. Nạp cấu trúc và dữ liệu ban đầu:
+       psql -d geegis -f sql/webgis_schema.sql
+
+   File chạy lại nhiều lần được, không xóa dữ liệu đã có.
+   Sau khi chạy, database có sẵn 1 khu vực nghiên cứu (HCM_ROI), 9 mức phân cấp
+   LST/TVDI, cấu hình tự động mặc định và danh mục thông số kỹ thuật.
+
+
+3. CẤU HÌNH .env (đặt ở thư mục gốc của dự án)
+   DB_URL=postgresql+psycopg2://<user>:<mat_khau>@localhost:5432/geegis
+   GEE_PROJECT=<ten_project_gee>
+   GEE_ASSET=projects/<ten_project_gee>/assets/hcm_grid
+   GEE_OUTLINE=projects/<ten_project_gee>/assets/hcm_outline
+   GEE_WARDS=projects/<ten_project_gee>/assets/hcm_wards
+   ADMIN_USER=<ten_admin>
+   ADMIN_PASS_HASH=<xem mục 5>
+   AUTH_SECRET=<chuoi_ngau_nhien_dai>
+   SESSION_HOURS=8
+   COOKIE_SECURE=0          (đặt 1 khi chạy qua HTTPS)
+
+   Lưu ý: nếu không đặt AUTH_SECRET, mọi phiên đăng nhập sẽ mất mỗi khi khởi động lại server.
+
+
+4. CHUẨN BỊ DỮ LIỆU RANH GIỚI
+   a) Đặt 2 shapefile hành chính (34 tỉnh/thành và phường/xã) vào data/shp/
+   b) Chuyển sang GeoJSON:
+          python scripts/shp_to_geojson.py --shp-dir data/shp
+   c) Đẩy lên Earth Engine và dựng lưới:
+          python scripts/build_boundary.py
+      Lệnh này in ra 3 đường dẫn asset để điền vào .env ở mục 3.
+
+
+5. TẠO MẬT KHẨU ADMIN
+       python scripts/make_admin_hash.py
+   Dán dòng ADMIN_PASS_HASH=... vừa in ra vào .env.
+
+
+6. KIỂM TRA VÀ CHẠY
+   Kiểm tra toàn bộ chuỗi (.env -> PostgreSQL -> GEE -> tính 1 năm -> lưu -> đọc lại):
+       python scripts/smoke_test.py 2025
+   Chạy web:
+       python -m uvicorn app.main:app
+   Mở http://127.0.0.1:8000. Đăng nhập Admin, vào mục Bản đồ > "Quét chuỗi thời gian"
+   để nạp số liệu các năm.
+
+   Phân tích học máy (chạy ngoài web, tùy chọn):
+       python scripts/run_ml.py
+   Kết quả hiển thị ở Công cụ > Học máy.
+
+
+7. PHÂN QUYỀN
+   - Khách      : xem bản đồ và chuỗi thời gian
+   - Thành viên : đăng ký trên web, được Admin duyệt; dùng thêm thống kê, công cụ, xuất dữ liệu
+   - Admin      : toàn quyền (quét dữ liệu, tự động hóa, quản lý người dùng)
+   Tài khoản Admin nằm trong .env, tài khoản Thành viên nằm trong bảng TaiKhoan.
+
+
+8. CÁC NHÓM BẢNG
+   Danh mục        RanhGioi_HanhChinh, PhanCap_UHI_Khohan, ThongSo_KyThuat
+   Số liệu chính   ChiSo_MoiTruong_TheoNam, ChiSo_MoiTruong_TheoThang, Anh_VeTinh, TVDI_BienGop
+   Lịch sử quét    LichSu_QuetDuLieu, LuotQuet_ThamSo, KetQua_ThongKe, HeSo_TinhToan,
+                   KetQua_Vung, Anh_KetQua
+   Báo cáo         BaoCao_ThongKe, ChiTiet_BaoCao, NhatKy_ThaoTac
+   Tự động hóa     TuDong_CauHinh, TuDong_NhatKy, TuDong_ChupNhanh
+   Tài khoản       TaiKhoan
+   Học máy         ML_LichSuChay, ML_ChuoiVung, ML_BienGop, ML_XuHuong, ML_TuongQuan, ML_Cum,
+                   ML_CumHoSo, ML_BatThuong, ML_DiemNong, ML_DoQuanTrong, ML_MoHinh,
+                   ML_HuanLuyen, ML_DuBao
+   View            vw_KetQua_TheoLuotQuet, vw_LichSu_QuetChiTiet
+
+   Hai loại TVDI trong cơ sở dữ liệu:
+   - TVDI_TrungBinh: biên khô/ướt riêng của từng năm, dùng cho bản đồ từng năm.
+   - TVDI_Gop: biên gộp 2016-2025, so sánh được giữa các năm, dùng cho chuỗi thời gian
+     và học máy. Biên gộp được tính một lần rồi lưu ở TVDI_BienGop. Muốn tính lại:
+         DELETE FROM TVDI_BienGop WHERE Nguong_May = 30;
+
+   Mỗi lượt quét lưu riêng kết quả, thông số đã dùng và ảnh bản đồ (kèm mã SHA-256),
+   nên có thể tra ngược kết quả cũ ở Công cụ > Lịch sử & ảnh.
+
+
+9. XÓA SẠCH VÀ LÀM LẠI
+   Cảnh báo: lệnh dưới xóa toàn bộ dữ liệu. Sau đó chạy lại bước 2.
+
+   DROP VIEW  IF EXISTS vw_LichSu_QuetChiTiet, vw_KetQua_TheoLuotQuet;
+   DROP TABLE IF EXISTS
+       ML_DuBao, ML_HuanLuyen, ML_MoHinh, ML_DoQuanTrong, ML_DiemNong, ML_BatThuong, ML_CumHoSo, ML_Cum,
+       ML_TuongQuan, ML_XuHuong, ML_BienGop, ML_ChuoiVung, ML_LichSuChay,
+       TaiKhoan, TuDong_ChupNhanh, TuDong_NhatKy, TuDong_CauHinh,
+       Anh_KetQua, KetQua_Vung, HeSo_TinhToan, KetQua_ThongKe, LuotQuet_ThamSo,
+       NhatKy_ThaoTac, ChiTiet_BaoCao, BaoCao_ThongKe, TVDI_BienGop,
+       ChiSo_MoiTruong_TheoThang, ChiSo_MoiTruong_TheoNam, Anh_VeTinh, LichSu_QuetDuLieu,
+       ThongSo_KyThuat, PhanCap_UHI_Khohan, RanhGioi_HanhChinh CASCADE;
+
+
+10. XỬ LÝ SỰ CỐ
+   - "syntax error ... NULLS NOT DISTINCT": PostgreSQL cũ hơn 15, hãy nâng cấp.
+   - "relation ... does not exist": chưa chạy sql/webgis_schema.sql, hoặc DB_URL trỏ nhầm database.
+   - Không đăng nhập được Admin: kiểm tra ADMIN_USER và ADMIN_PASS_HASH trong .env,
+     rồi khởi động lại server. Sai quá 5 lần sẽ bị khóa 1 phút.
+   - Phường/xã không hiện: kiểm tra GEE_WARDS trong .env và asset hcm_wards đã tải xong trên Earth Engine.
