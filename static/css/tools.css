@@ -196,3 +196,22 @@
   #v-tools .pg, #v-tools .doc, .to-hero { padding-left: 16px; padding-right: 16px; }
   .toolbar { padding: 8px 16px 12px; }
 }
+
+/* ---------- giãn khoảng cách các hàng nút / khối ---------- */
+/* hàng nút ngay sau thanh tab (Học máy: nút "Tô lên bản đồ"; Kiểm chứng: nút "Đối chiếu toàn bộ") */
+#v-tools .seg-stats + .row,
+#v-tools .row + .row { margin-top: 16px; }
+#v-tools .row-chart,
+#v-tools .row-stat { gap: 14px; }
+#v-tools .row .btn-flush { margin-top: 0; }
+
+/* thanh tab con của Học máy cách các thành phần bên dưới */
+#tp-ml .seg-stats { margin-bottom: 4px; }
+#tp-ml .row-stat { max-width: none; }
+#tp-ml .row-stat > button.b { flex: 0 0 auto; width: auto; padding: 10px 22px; }
+
+/* khối tóm tắt thứ 3 (nằm trong #mlw) cách bảng bên dưới một đoạn */
+#mlw .ana-sum { margin: 14px 0 26px; }
+
+/* tiêu đề giữa các bảng (tab Phân cụm, Yếu tố chi phối) */
+#mlw .tx-t { margin: 28px 0 10px !important; }
