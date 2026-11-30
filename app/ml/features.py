@@ -10,31 +10,10 @@ from sqlalchemy import text
 
 from .. import gee_service as g
 from ..db import engine
-from ..indices import prep, tvdi_image, edge_stats, fit_edges
+from ..indices import prep, tvdi_image
 from . import store
 
-BANDS = ["LST", "NDVI", "TVDI", "TVDI_GOP", "NDBI", "MNDWI", "ALBEDO", "BUILT", "TREES", "ELEV", "SLOPE"]
 RED = ee.Reducer.mean().combine(ee.Reducer.count(), sharedInputs=True)
-
-
-def pooled_edges(years, cloud=30):
-    """Biên khô/ướt gộp: nối các khoảng NDVI (phân vị 99% LST) của mọi năm rồi hồi quy một lần."""
-    roi, bins, tmins, used = g.OUTLINE.geometry(), [], [], []
-    for y in years:
-        try:
-            comp = g._col(y, cloud).map(prep).median().clip(roi)
-            b, t = edge_stats(comp.select("NDVI"), comp.select("LST"), roi)
-        except Exception:                      # năm không có ảnh phù hợp: bỏ qua
-            continue
-        bins += b
-        tmins.append(t)
-        used.append(y)
-    if not bins:
-        raise ValueError("Không có năm nào đủ dữ liệu để xác định biên khô/ướt gộp.")
-    e = fit_edges(bins, sorted(tmins)[len(tmins) // 2])      # Ts_min = trung vị các năm
-    e.update(nam_tu=min(used), nam_den=max(used))
-    return e
-
 
 def _extra(img):
     """NDVI, LST (đã che mây) + NDBI, MNDWI, albedo (Liang 2001) trên cùng mặt nạ."""
