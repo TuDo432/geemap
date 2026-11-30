@@ -137,6 +137,7 @@ _CANON = {
     "webgis_bosung": "WebGIS_bosung",
     "webgis_bosung_pg": "WebGIS_bosung_pg",
     "webgis_hcmc_monitoring": "WebGIS_HCMC_Monitoring",
+    "tvdi_gop": "TVDI_Gop", "tvdi_nam": "TVDI_Nam",
     "d_lst": "D_LST", "d_ndvi": "D_NDVI", "d_tvdi": "D_TVDI", "khoa": "Khoa",
     "ma_chupnhanh": "Ma_ChupNhanh", "ma_nhatky_td": "Ma_NhatKy_TD",
     "muc_lst": "Muc_LST", "muc_tvdi": "Muc_TVDI", "ngay_anh_moinhat": "Ngay_Anh_MoiNhat",

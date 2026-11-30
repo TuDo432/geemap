@@ -32,4 +32,5 @@ function setTool(t){toolTab=t;SS.set('tool',t);
  document.querySelectorAll('.tool-pane').forEach(p=>p.classList.toggle('on',p.id==='tp-'+t));
  if(t==='valid')valid();
  if(t==='ana'){loadRegions();drawAna();}   // tải phường/xã theo nhu cầu; có cache thì lấy ngay
- if(t==='hist')loadRuns();}
+ if(t==='hist')loadRuns();
+ if(t==='ml')loadMl();}

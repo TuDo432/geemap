@@ -1,10 +1,13 @@
-import os, time, urllib.request
+import logging, os, time, urllib.request
+from sqlalchemy import text
 from datetime import datetime, timezone
 import ee
 from dotenv import load_dotenv
 from .indices import L8, L9, INDICES, VIS, prep, fit_edges, edge_stats, tvdi_image
+from .db import engine
 load_dotenv()
 ee.Initialize(project=os.getenv("GEE_PROJECT"))
+log = logging.getLogger("uvicorn.error")
 
 GRID = ee.FeatureCollection(os.getenv("GEE_ASSET"))
 OUTLINE = ee.FeatureCollection(os.getenv("GEE_OUTLINE"))      # ranh giới TP.HCM sau sáp nhập, không gồm Côn Đảo (shapefile 34 tỉnh/thành)
@@ -59,7 +62,8 @@ def year_data(year, cloud_max=30):
     city = {b: {k: raw.get(f"{b}_{k}") for k in KEYS_X} for b in INDICES}
     corr = comp.select(["NDVI", "LST"]).reduceRegion(reducer=ee.Reducer.pearsonsCorrelation(), geometry=roi,
                 scale=120, maxPixels=1e10, bestEffort=True, tileScale=4).getInfo() or {}
-    return _put(key, {"img": img, "n_images": len(meta), "meta": meta, "edges": edges, "city": city, "r": corr.get("correlation")})
+    return _put(key, {"img": img, "n_images": len(meta), "meta": meta, "edges": edges, "city": city, "r": corr.get("correlation"),
+                      "bins": bins, "tmin": tmin})
 
 def _show(band, index_code, classes):
     lo, hi, pal = VIS[index_code]
@@ -110,15 +114,18 @@ def month_data(year, cloud_max=30):
     if (hit := _get(key)):
         return hit
     d, roi, col, out = year_data(year, cloud_max), OUTLINE.geometry(), _col(year, cloud_max), []
+    pooled = pooled_edges(cloud_max)
     for ym in sorted({m["properties"]["date"][:7] for m in d["meta"]}):
         y, mm = map(int, ym.split("-"))
         s0 = ee.Date.fromYMD(y, mm, 1)
         comp = col.filterDate(s0, s0.advance(1, "month")).map(prep).median().clip(roi)
         ndvi, lst = comp.select("NDVI"), comp.select("LST")
-        full = ndvi.addBands(lst).addBands(tvdi_image(ndvi, lst, d["edges"]))
+        full = (ndvi.addBands(lst).addBands(tvdi_image(ndvi, lst, d["edges"]))
+                .addBands(tvdi_image(ndvi, lst, pooled).rename("TVDI_GOP")))
         r = full.reduceRegion(reducer=STATS, geometry=roi, scale=90, maxPixels=1e10,
                               tileScale=4, bestEffort=True).getInfo() or {}
         out.append({"ym": ym, "n": sum(m["properties"]["date"][:7] == ym for m in d["meta"]),
+                    "gop": r.get("TVDI_GOP_mean"),
                     "stats": {b: {k: r.get(f"{b}_{k}") for k in KEYS} for b in INDICES}})
     return _put(key, out)
 
@@ -280,3 +287,53 @@ def recent_grid(days=60, cloud_max=60):
     bands = [b for b in INDICES if b in img.bandNames().getInfo()]
     return _put(key, img.select(bands).reduceRegions(collection=GRID, reducer=ee.Reducer.mean(),
                                                      scale=60, tileScale=4).getInfo())
+
+
+# ---------- TVDI biên khô/ướt GỘP (cố định): dùng cho chuỗi thời gian và học máy ----------
+REF_YEARS = (2016, 2025)      # giai đoạn dùng để xác định biên; năm 2026 trở đi dùng lại đúng biên này
+
+def pooled_edges(cloud_max=30):
+    """Biên gộp: nối các khoảng NDVI (phân vị 99% LST) của mọi năm tham chiếu rồi hồi quy một lần.
+    Tính một lần, lưu vào TVDI_BienGop; các lần sau đọc lại từ CSDL nên số liệu cũ không bị đổi khi thêm năm mới."""
+    key = ("pooled", cloud_max)
+    if (hit := _get(key)):
+        return hit
+    try:
+        with engine.connect() as c:
+            row = c.execute(text("SELECT A,B,Ts_Min,So_Khoang,Nam_Tu,Nam_Den FROM TVDI_BienGop WHERE Nguong_May=:m"),
+                            dict(m=cloud_max)).first()
+    except Exception:
+        log.exception("Không đọc được TVDI_BienGop (đã chạy sql/tvdi_gop.sql chưa?)")
+        row = None
+    if row:
+        return _put(key, dict(a=row[0], b=row[1], tmin=row[2], bins=row[3], nam_tu=row[4], nam_den=row[5]))
+    bins, tmins, used = [], [], []
+    for y in range(REF_YEARS[0], REF_YEARS[1] + 1):
+        try:
+            d = year_data(y, cloud_max)
+        except ValueError:                       # năm không có ảnh phù hợp: bỏ qua
+            continue
+        bins += d["bins"]; tmins.append(d["tmin"]); used.append(y)
+    if not used:
+        raise ValueError("Không có năm tham chiếu nào đủ dữ liệu để xác định biên gộp.")
+    e = fit_edges(bins, sorted(tmins)[len(tmins) // 2])        # Ts_min = trung vị các năm
+    e.update(nam_tu=min(used), nam_den=max(used))
+    try:
+        with engine.begin() as c:
+            c.execute(text("INSERT INTO TVDI_BienGop(Nguong_May,A,B,Ts_Min,So_Khoang,Nam_Tu,Nam_Den) "
+                           "VALUES(:m,:a,:b,:t,:k,:y0,:y1) ON CONFLICT (Nguong_May) DO NOTHING"),
+                      dict(m=cloud_max, a=e["a"], b=e["b"], t=e["tmin"], k=e["bins"], y0=e["nam_tu"], y1=e["nam_den"]))
+    except Exception:
+        log.exception("Không lưu được TVDI_BienGop")
+    return _put(key, e)
+
+def tvdi_gop_mean(year, cloud_max=30):
+    """TVDI trung bình toàn thành phố của composite mùa khô, tính bằng biên gộp (cùng thang cho mọi năm)."""
+    key = ("gop", year, cloud_max)
+    if (hit := _get(key)) is not None:
+        return hit
+    img = year_data(year, cloud_max)["img"]
+    t = tvdi_image(img.select("NDVI"), img.select("LST"), pooled_edges(cloud_max))
+    r = t.reduceRegion(reducer=ee.Reducer.mean(), geometry=OUTLINE.geometry(), scale=90, maxPixels=1e10,
+                       tileScale=4, bestEffort=True).getInfo() or {}
+    return _put(key, r.get("TVDI"))

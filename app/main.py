@@ -11,11 +11,13 @@ from .db import engine, fixkeys
 from . import gee_service as g
 from . import spatial
 from . import validation as val
+from .ml import api as ml_api
 from . import auth                                    # phân quyền Khách / Thành viên / Admin
 from .indices import INDICES, VIS
 
 log = logging.getLogger("uvicorn.error")
 app = FastAPI(title="WebGIS HCMC Monitoring")
+app.include_router(ml_api.router)                     # /api/ml/* (chỉ đọc kết quả học máy)
 app.include_router(auth.router)                       # /api/auth/*, /api/admin/users*
 app.middleware("http")(auth.access_guard)             # chốt chặn: mỗi vai trò chỉ gọi được danh sách trắng của mình
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -87,20 +89,25 @@ def map_(request: Request, index: str, year: int = Query(..., ge=2014, le=THIS_Y
 
 # ---------- quét chuỗi thời gian -> SQL ----------
 MERGE = text("""
-INSERT INTO ChiSo_MoiTruong_TheoNam(Nam,LST_TrungBinh,NDVI_TrungBinh,TVDI_TrungBinh,LST_Min,LST_Max,Ma_KhuVuc,Ma_LuotQuet)
-VALUES(:nam,:lst,:ndvi,:tvdi,:lmin,:lmax,:kv,:run)
+INSERT INTO ChiSo_MoiTruong_TheoNam(Nam,LST_TrungBinh,NDVI_TrungBinh,TVDI_TrungBinh,LST_Min,LST_Max,Ma_KhuVuc,Ma_LuotQuet,TVDI_Gop)
+VALUES(:nam,:lst,:ndvi,:tvdi,:lmin,:lmax,:kv,:run,:gop)
 ON CONFLICT (Nam) DO UPDATE SET LST_TrungBinh=EXCLUDED.LST_TrungBinh, NDVI_TrungBinh=EXCLUDED.NDVI_TrungBinh,
      TVDI_TrungBinh=EXCLUDED.TVDI_TrungBinh, LST_Min=EXCLUDED.LST_Min, LST_Max=EXCLUDED.LST_Max,
-     Ngay_CapNhat=NOW(), Ma_LuotQuet=EXCLUDED.Ma_LuotQuet""")
+     Ngay_CapNhat=NOW(), Ma_LuotQuet=EXCLUDED.Ma_LuotQuet, TVDI_Gop=EXCLUDED.TVDI_Gop""")
 
-def _save_year(run_id, y, d):
+def _save_year(run_id, y, d, cloud=30):
     city = d["city"]
+    try:                                  # TVDI biên gộp (so sánh được giữa các năm) cho chuỗi thời gian
+        gop = g.tvdi_gop_mean(y, cloud)
+        gop = None if gop is None else round(gop, 3)
+    except Exception:
+        log.exception(f"Không tính được TVDI biên gộp năm {y}"); gop = None
     def v(b, k, n):
         x = city[b][k]
         if x is None: raise ValueError(f"Thiếu thống kê {b}.{k}")
         return round(x, n)
     p = dict(nam=y, lst=v("LST", "mean", 2), ndvi=v("NDVI", "mean", 3), tvdi=v("TVDI", "mean", 3),
-             lmin=v("LST", "min", 2), lmax=v("LST", "max", 2), run=run_id, kv=REGION)
+             lmin=v("LST", "min", 2), lmax=v("LST", "max", 2), run=run_id, kv=REGION, gop=gop)
     imgs = [dict(id=m["properties"]["id"], sat="Landsat " + m["properties"]["sat"].split("_")[-1],
                  d=date.fromisoformat(m["properties"]["date"]), cl=m["properties"].get("cloud"),
                  y=y, kv=REGION) for m in d["meta"]]
@@ -170,14 +177,15 @@ def _save_images(run_id, y, cloud):       # Anh_KetQua: PNG liên tục (3 chỉ
 def _save_months(run_id, y, rows):        # theo tháng: bản mới nhất + KetQua_ThongKe (có Thang_Nam)
     ok = [r for r in rows if all(r["stats"][b]["mean"] is not None for b in INDICES)]
     legacy = [dict(ym=r["ym"], y=y, lst=round(r["stats"]["LST"]["mean"], 2), ndvi=round(r["stats"]["NDVI"]["mean"], 3),
-                   tvdi=round(r["stats"]["TVDI"]["mean"], 3), n=r["n"], kv=REGION) for r in ok]
+                   tvdi=round(r["stats"]["TVDI"]["mean"], 3), n=r["n"], kv=REGION,
+                   gop=None if r.get("gop") is None else round(r["gop"], 3)) for r in ok]
     ks = [dict(r=run_id, y=y, ym=r["ym"], i=b, m=st["mean"], mn=st["min"], mx=st["max"], sd=st["stdDev"],
                n=int(st["count"]) if st["count"] is not None else None, na=r["n"]) for r in ok for b, st in r["stats"].items()]
     with engine.begin() as c:
         c.execute(text("DELETE FROM ChiSo_MoiTruong_TheoThang WHERE Nam=:y"), dict(y=y))
         if legacy:
-            c.execute(text("INSERT INTO ChiSo_MoiTruong_TheoThang(Thang_Nam,Nam,LST_TrungBinh,NDVI_TrungBinh,TVDI_TrungBinh,SoAnh,Ma_KhuVuc) "
-                           "VALUES(:ym,:y,:lst,:ndvi,:tvdi,:n,:kv)"), legacy)
+            c.execute(text("INSERT INTO ChiSo_MoiTruong_TheoThang(Thang_Nam,Nam,LST_TrungBinh,NDVI_TrungBinh,TVDI_TrungBinh,SoAnh,Ma_KhuVuc,TVDI_Gop) "
+                           "VALUES(:ym,:y,:lst,:ndvi,:tvdi,:n,:kv,:gop)"), legacy)
             c.execute(text("INSERT INTO KetQua_ThongKe(Ma_LuotQuet,Nam,Thang_Nam,Chi_So,TrungBinh,Gia_Tri_Min,Gia_Tri_Max,Do_Lech_Chuan,So_Pixel,So_Anh) "
                            "VALUES(:r,:y,:ym,:i,:m,:mn,:mx,:sd,:n,:na)"), ks)
 
@@ -204,7 +212,7 @@ def _scan(start, end, cloud, mode, save_images=True):
     for y in range(start, end + 1):
         JOB["msg"] = f"Đang xử lý năm {y} ({JOB['done']+1}/{JOB['total']})..."
         try:
-            d = g.year_data(y, cloud); _save_year(run_id, y, d); JOB["ok"] += 1
+            d = g.year_data(y, cloud); _save_year(run_id, y, d, cloud); JOB["ok"] += 1
         except Exception as e:
             log.exception(f"Lỗi năm {y}"); JOB["errors"].append(f"{y}: {e}"); JOB["done"] += 1; continue
         steps = [("thống kê", lambda: _save_history(run_id, y, d)), ("vùng", lambda: _save_regions(run_id, y, cloud))]
@@ -244,8 +252,8 @@ def scan_status():
 def timeseries():
     with engine.connect() as c:
         rows = [fixkeys(r._mapping) for r in c.execute(text(
-            "SELECT Nam,LST_TrungBinh,NDVI_TrungBinh,TVDI_TrungBinh,LST_Min,LST_Max "
-            "FROM ChiSo_MoiTruong_TheoNam WHERE Ma_KhuVuc=:k ORDER BY Nam"), dict(k=REGION))]
+            "SELECT Nam,LST_TrungBinh,NDVI_TrungBinh,TVDI_Gop AS TVDI_TrungBinh,TVDI_TrungBinh AS TVDI_Nam,LST_Min,LST_Max "
+            "FROM ChiSo_MoiTruong_TheoNam WHERE Ma_KhuVuc=:k AND TVDI_Gop IS NOT NULL ORDER BY Nam"), dict(k=REGION))]
     try:
         lc, tc = _classes("LST"), _classes("TVDI")
     except Exception:
@@ -260,8 +268,8 @@ def monthly():
     try:
         with engine.connect() as c:
             return [fixkeys(r._mapping) for r in c.execute(text(
-                "SELECT Thang_Nam,Nam,LST_TrungBinh,NDVI_TrungBinh,TVDI_TrungBinh,SoAnh "
-                "FROM ChiSo_MoiTruong_TheoThang WHERE Ma_KhuVuc=:k ORDER BY Thang_Nam"), dict(k=REGION))]
+                "SELECT Thang_Nam,Nam,LST_TrungBinh,NDVI_TrungBinh,TVDI_Gop AS TVDI_TrungBinh,SoAnh "
+                "FROM ChiSo_MoiTruong_TheoThang WHERE Ma_KhuVuc=:k AND TVDI_Gop IS NOT NULL ORDER BY Thang_Nam"), dict(k=REGION))]
     except Exception:
         log.exception("Chưa có bảng ChiSo_MoiTruong_TheoThang? Hãy chạy WebGIS_bosung_pg.sql"); return []
 

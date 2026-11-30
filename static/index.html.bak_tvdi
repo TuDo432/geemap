@@ -1,0 +1,518 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebGIS TP.HCM</title>
+<link rel="icon" type="image/png" href="/static/img/Logo.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="/static/css/base.css?v=3">
+<link rel="stylesheet" href="/static/css/cover.css?v=2">
+<link rel="stylesheet" href="/static/css/layout.css?v=2">
+<link rel="stylesheet" href="/static/css/map.css?v=12">
+<link rel="stylesheet" href="/static/css/tables.css?v=1">
+<link rel="stylesheet" href="/static/css/stats.css?v=2">
+<link rel="stylesheet" href="/static/css/series.css?v=1">
+<link rel="stylesheet" href="/static/css/tools.css?v=2">
+<link rel="stylesheet" href="/static/css/auto.css?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="/static/css/auth.css?v=3">
+</head><body>
+
+<!-- ===== TRANG BÌA (bản tối ưu: brand lockup → title → phụ đề → fact chips → intro → tính năng → CTA) ===== -->
+<div id="cover">
+ <div class="cv-brand">
+  <span class="cv-logo">
+   <b class="fb" aria-hidden="true">🌍</b><!-- hiện khi thiếu ảnh Logo.png -->
+   <img class="logo" src="/static/img/Logo.png" alt="Logo đơn vị thực hiện" onerror="this.remove()">
+  </span>
+  <span class="cv-kicker">NỀN TẢNG WEBGIS · GOOGLE EARTH ENGINE</span>
+ </div>
+ <h1>Theo dõi Nhiệt độ, Thảm xanh &amp; Khô hạn<br><span class="hl">TP. Hồ Chí Minh</span></h1>
+ <p class="cv-sub">Giám sát đa năm bằng ảnh vệ tinh Landsat 8/9 — xử lý tự động trên <b>Google Earth Engine</b>, hiển thị đến từng phường/xã.</p>
+ <div class="cv-meta" role="list">
+  <span role="listitem">🛰️ Landsat 8/9</span>
+  <span role="listitem">🗓️ Mùa khô T12–T4</span>
+  <span role="listitem">📅 2016 – 2026</span>
+  <span role="listitem">📍 Đến phường/xã</span>
+ </div>
+ <p class="intro">Hệ thống tự động lấy ảnh vệ tinh, xử lý và hiển thị kết quả lên bản đồ,<br>giúp bạn nhìn thấy khu vực nào đang nóng lên, thiếu cây xanh hoặc có nguy cơ khô hạn.</p>
+ <div class="feats">
+  <div><span>🛰️</span><b>Tự động lấy ảnh</b>Cập nhật khi có ảnh vệ tinh mới, không cần xử lý thủ công</div>
+  <div><span>🗺️</span><b>Bản đồ trực quan</b>Xem nhiệt độ, độ xanh, khô hạn đến từng quận/huyện</div>
+  <div><span>📈</span><b>Theo dõi theo thời gian</b>So sánh các năm 2016–2026 và dự báo xu hướng</div>
+  <div><span>📥</span><b>Thống kê &amp; xuất dữ liệu</b>Biểu đồ, bảng số liệu, tải về GeoTIFF/CSV</div>
+ </div>
+ <button class="btn-enter" onclick="openLogin()">Vào hệ thống WebGIS <span class="ar" aria-hidden="true">→</span></button>
+</div>
+
+<!-- ===== MODAL ĐĂNG NHẬP / ĐĂNG KÝ / TIẾP TỤC VỚI TƯ CÁCH KHÁCH ===== -->
+<div id="loginModal" role="dialog" aria-modal="true" aria-labelledby="lgTitle" aria-describedby="lgSub" onclick="if(event.target===this)closeLogin()">
+
+ <!-- --- thẻ ĐĂNG NHẬP (Admin hoặc Thành viên) --- -->
+ <form class="lg-card" id="lgCard" onsubmit="doLogin(event)" autocomplete="off">
+  <button type="button" class="lg-x" onclick="closeLogin()" aria-label="Đóng hộp đăng nhập">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+  </button>
+
+  <span class="lg-badge">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg>
+   WebGIS TP.HCM<span class="dot" aria-hidden="true"></span>Google Earth Engine
+  </span>
+
+  <div class="lg-head">
+   <span class="lg-mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.6"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/><circle cx="12" cy="15.8" r="1.5"/></svg>
+   </span>
+   <h3 id="lgTitle">Đăng nhập hệ thống</h3>
+  </div>
+  <p class="lg-sub" id="lgSub">Đăng nhập bằng tài khoản <b>Admin</b> hoặc <b>Thành viên</b> (đã được duyệt). Chưa có tài khoản? Đăng ký bên dưới, hoặc tiếp tục với tư cách <b>Khách</b>.</p>
+
+  <label for="lgUser">Tài khoản</label>
+  <div class="lg-field">
+   <svg class="lg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.6 20a7.6 7.6 0 0 1 14.8 0"/></svg>
+   <input id="lgUser" autocomplete="username" placeholder="Nhập tên đăng nhập" spellcheck="false" aria-describedby="lgMsg">
+  </div>
+
+  <label for="lgPass">Mật khẩu</label>
+  <div class="lg-field pw">
+   <svg class="lg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 4.5a4.5 4.5 0 0 0-5.9 5.9L3 17v4h4l.6-2H11l.5-2h2.4l1.1-1.1a4.5 4.5 0 0 0 5.9-5.9l-2.9 2.9-2.1-2.1z"/><circle cx="16.6" cy="7.4" r=".9" fill="currentColor" stroke="none"/></svg>
+   <input id="lgPass" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" aria-describedby="lgMsg">
+   <button type="button" class="lg-eye" id="lgEye" onclick="togglePwd()" aria-label="Hiện mật khẩu" aria-pressed="false">
+    <svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+    <svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 5.2A10.5 10.5 0 0 1 12 5c6.4 0 10 7 10 7a19.6 19.6 0 0 1-3.2 4.3M6.3 7.9A19.5 19.5 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.1-.85"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/></svg>
+   </button>
+  </div>
+
+  <div class="msg" id="lgMsg" role="alert"></div>
+
+  <div class="lg-btngroup">
+   <button type="submit" class="lg-go" id="lgGo">Đăng nhập</button>
+   <button type="button" class="lg-link" onclick="showReg(true)">Chưa có tài khoản? Đăng ký (cần Admin duyệt)</button>
+   <div class="lg-or">hoặc</div>
+   <button type="button" class="lg-guest" onclick="asGuest()">Tiếp tục với tư cách Khách / User cơ bản</button>
+  </div>
+
+  <div class="lg-info">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>
+   <div>
+    <b>Quyền của Khách:</b> xem bản đồ mọi năm và chuỗi thời gian.
+    <span class="lg-tags">
+     <span class="tag ok">Bản đồ</span><span class="tag ok">Chuỗi thời gian</span>
+     <span class="tag no">Không có thống kê/công cụ (cần tài khoản)</span><span class="tag no">Không quét/sửa dữ liệu</span>
+    </span>
+   </div>
+  </div>
+ </form>
+
+ <!-- --- thẻ ĐĂNG KÝ (cần Admin duyệt) --- -->
+ <form class="lg-card" id="regCard" style="display:none" onsubmit="doRegister(event)" autocomplete="off">
+  <button type="button" class="lg-x" onclick="closeLogin()" aria-label="Đóng hộp đăng ký">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+  </button>
+  <div class="lg-head"><h3>Đăng ký tài khoản</h3></div>
+  <p class="lg-sub">Tài khoản chỉ dùng được sau khi <b>Admin duyệt</b>. Hãy ghi rõ lý do để được duyệt nhanh hơn.</p>
+
+  <label for="rgName">Họ tên *</label>
+  <div class="lg-field noico"><input id="rgName" required maxlength="100"></div>
+  <label for="rgUser">Tên đăng nhập * (4–30 ký tự: chữ, số, . _)</label>
+  <div class="lg-field noico"><input id="rgUser" required maxlength="30" autocomplete="username" spellcheck="false"></div>
+  <label for="rgPass">Mật khẩu * (từ 8 ký tự)</label>
+  <div class="lg-field noico"><input id="rgPass" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></div>
+  <label for="rgPass2">Nhập lại mật khẩu *</label>
+  <div class="lg-field noico"><input id="rgPass2" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></div>
+  <label for="rgMail">Email</label>
+  <div class="lg-field noico"><input id="rgMail" type="email" maxlength="150"></div>
+  <label for="rgOrg">Đơn vị / cơ quan</label>
+  <div class="lg-field noico"><input id="rgOrg" maxlength="150"></div>
+  <label for="rgWhy">Lý do xin sử dụng</label>
+  <div class="lg-field noico"><input id="rgWhy" maxlength="500"></div>
+
+  <div class="msg" id="regMsg" role="alert"></div>
+
+  <div class="lg-btngroup">
+   <button type="submit" class="lg-go" id="regGo">Gửi yêu cầu đăng ký</button>
+   <div class="lg-or">hoặc</div>
+   <button type="button" class="lg-guest" onclick="showReg(false)">← Quay lại đăng nhập</button>
+  </div>
+ </form>
+</div>
+
+<!-- ===== KHUNG ỨNG DỤNG ===== -->
+<div id="app">
+ <header><img class="hlogo" src="/static/img/Logo.png" alt="" onerror="this.style.display='none'">
+  <nav>
+   <button data-v="map" onclick="go('map')">Bản đồ</button>
+   <button data-v="stats" class="acc-only" onclick="go('stats')">Bảng thống kê</button>
+   <button data-v="series" onclick="go('series')">Chuỗi thời gian</button>
+   <button data-v="auto" class="admin-only" onclick="go('auto')">Tự động hóa</button>
+   <button data-v="tools" class="acc-only" onclick="go('tools')">Công cụ</button>
+   <button data-v="users" class="admin-only" onclick="go('users')">Người dùng</button>
+  </nav>
+  <span id="roleBadge" class="badge role-badge"></span>
+  <button class="back" id="roleBtn" onclick="roleAction()">Đăng nhập / Đăng ký</button>
+  <button class="back" onclick="leave()">Bìa</button></header>
+ <main>
+
+  <!-- ===== 1. BẢN ĐỒ: MỘT BẢNG ĐIỀU KHIỂN DUY NHẤT, thu gọn bằng 1 nút ===== -->
+  <section id="v-map" class="view">
+   <aside id="console" aria-label="Bảng điều khiển bản đồ">
+    <div class="con-head">
+     <b>🎛️ Bảng điều khiển</b><span class="sp"></span>
+     <div id="viewSwitch" class="vsw" role="group" aria-label="Chuyển 2D / 3D">
+      <button class="on" data-m="2d" onclick="setView('2d')" aria-pressed="true">2D</button>
+      <button data-m="3d" onclick="setView('3d')" aria-pressed="false">3D</button>
+     </div>
+     <button id="conToggle" onclick="toggleConsole()" aria-expanded="true" aria-controls="console"
+      aria-label="Thu gọn bảng điều khiển" title="Thu gọn bảng điều khiển">«</button>
+    </div>
+    <div class="con-body">
+
+     <!-- NHÓM 1: lớp chỉ số + ranh giới -->
+     <details class="fold" id="f-ctl" open>
+      <summary>🗺️ Lớp chỉ số</summary>
+      <div class="fold-body">
+       <label>Chỉ số<select id="idx" onchange="$('cls').disabled=$('idx').value==='NDVI'"><option value="LST">LST – Nhiệt độ bề mặt (°C)</option><option value="NDVI">NDVI – Thực vật</option><option value="TVDI">TVDI – Khô hạn</option></select></label>
+       <div class="row"><label>Năm (mùa khô)<select id="yr"></select></label><label>Mây tối đa (%)<input type="number" id="c" value="30" min="0" max="100"></label></div>
+       <label><input type="checkbox" id="cls"> Phân loại theo mức độ</label>
+       <label>Độ trong suốt lớp chỉ số<input type="range" id="op" min="0.1" max="1" step="0.05" value="0.6" style="width:100%"></label>
+       <button class="b" id="btn" onclick="run()">Hiển thị bản đồ</button>
+       <div class="msg" id="msg"></div>
+       <!-- Phường/xã: Thành viên + Admin (cần /api/stats/regions) -->
+       <div class="sub acc-only">
+        <!-- LAZY LOADING: mặc định KHÔNG tick; bật lớp mới tải 167 phường/xã -->
+        <label><input type="checkbox" id="dist" onchange="onWardToggle('dist')"> Hiện ranh giới phường/xã</label>
+        <label><input type="checkbox" id="fill" onchange="onWardToggle('fill')"> Tô màu phường/xã theo trung bình chỉ số</label>
+       </div>
+       <div class="msg acc-only" id="rgmsg"></div>
+      </div>
+     </details>
+
+     <!-- NHÓM 2: thống kê toàn thành phố (id giữ nguyên cho map.js; chú giải đã chuyển sang thẻ nổi #mapLegend) -->
+     <details class="fold" id="f-stat">
+      <summary>📊 Thống kê toàn thành phố</summary>
+      <div class="fold-body">
+       <div id="stats"><div class="st-body">
+        <div class="st-grid">
+         <div><span class="st-l">Trung bình</span><span class="st-v" id="m"></span></div>
+         <div><span class="st-l">Độ lệch chuẩn</span><span class="st-v" id="sd"></span></div>
+         <div><span class="st-l">Nhỏ nhất</span><span class="st-v" id="mn"></span></div>
+         <div><span class="st-l">Lớn nhất</span><span class="st-v" id="mx"></span></div>
+        </div>
+        <div class="st-pix"><span class="st-l">Số pixel hợp lệ</span><span class="st-v" id="n"></span></div>
+        <div id="moran"></div>
+       </div></div>
+       <div class="hint" id="statHint">Bấm “Hiển thị bản đồ” để nạp số liệu.</div>
+      </div>
+     </details>
+
+     <!-- NHÓM 3: thang màu (giữ cơ chế #scalePanel cho nav.js/main.js) -->
+     <div id="scalePanel" class="scale-panel">
+      <button id="scaleBtn" class="scale-head" onclick="toggleScale()" aria-expanded="false" title="Thu nhỏ / mở rộng thang màu">
+       <span>🎨 Thang màu LST · NDVI · TVDI</span><span id="scaleArrow">+</span></button>
+      <div class="scale-body">
+       <div id="scale"></div>
+       <details><summary>Phân cấp mức độ</summary><div id="clsTab" class="tw"></div></details>
+      </div>
+     </div>
+
+     <!-- NHÓM 4: tuỳ chọn 3D (chỉ hiện khi bật 3D: CSS #v-map:not(.v3d) #f-3d, class v3d do setView() ở map3d.js đặt) -->
+     <details class="fold only3d" id="f-3d">
+      <summary>🧊 Hiển thị 3D</summary>
+      <div class="fold-body"><div id="p3d">
+       <label>Cột nổi theo
+        <select id="u3" onchange="onU3()">
+         <option value="grid">Ô lưới</option>
+         <option value="ward">Phường/xã</option>
+         <option value="none">Không (chỉ ảnh + địa hình)</option>
+        </select></label>
+       <label>Chiều cao cột (m)<input type="range" id="h3" min="500" max="6000" step="250" value="2500" oninput="sync3D()"></label>
+       <label>Độ phóng đại địa hình<input type="range" id="x3" min="1" max="5" step="0.5" value="1.5" oninput="terrain3D()"></label>
+      </div></div>
+     </details>
+
+     <!-- NHÓM 5: quét chuỗi thời gian (chỉ Admin) -->
+     <details class="fold admin-only" id="f-scan">
+      <summary>⏳ Quét chuỗi thời gian</summary>
+      <div class="fold-body">
+       <div class="row"><label>Từ năm<input type="number" id="y1" value="2016" min="2014"></label><label>Đến năm<input type="number" id="y2" min="2014"></label></div>
+       <label>Chế độ quét<select id="mode"><option value="year">Chuỗi năm (ưu tiên, nhanh hơn)</option><option value="month">Chuỗi năm + chuỗi tháng</option></select></label>
+       <button class="b alt" id="scan" onclick="scan()">Quét &amp; lưu</button>
+       <div class="msg" id="smsg"></div>
+      </div>
+     </details>
+
+     <!-- NHÓM 6: bảng dữ liệu (Khách chỉ còn: theo năm, ô lưới, thời gian thực) -->
+     <details class="fold" id="f-data">
+      <summary>📋 Bảng dữ liệu</summary>
+      <div class="fold-body">
+       <!-- #dataBox: ở bảng điều khiển là khối thường; khi bấm "Phóng to" (class .big) phủ lên màn hình bản đồ -->
+       <div id="dataBox">
+       <div class="dt-head"><span>📋 Bảng dữ liệu</span><button type="button" class="tool" onclick="toggleDataBig(false)" aria-label="Thu gọn về bảng điều khiển">✕ Thu gọn</button></div>
+       <div class="dt-row">
+        <label>Bảng<select id="dtab" onchange="showSide(this.value)">
+         <option value="year">Theo năm (mùa khô)</option>
+         <option value="grid">Ô lưới (bản đồ hiện tại)</option>
+         <option value="dist">Phường/xã</option>
+         <option value="live">Thời gian thực (khung nhìn)</option>
+         <option value="img">Ảnh Landsat</option>
+         <option value="hist">Lịch sử quét</option>
+        </select></label>
+        <button class="tool" id="dtExpand" onclick="toggleDataBig()" aria-pressed="false" title="Phóng to bảng lên màn hình bản đồ">⤢ Phóng to</button>
+        <button class="tool" onclick="dlcsv()">⬇ Tải CSV</button>
+       </div>
+       <div id="livebar"><label>Đơn vị thống kê<select id="liveU" onchange="onLiveU()"><option value="cell">Ô lưới</option><option value="dist">Phường/xã</option></select></label><div id="livesum"></div></div>
+       <div id="tw" class="tw"></div>
+       </div><!-- /#dataBox -->
+      </div>
+     </details>
+
+    </div>
+   </aside>
+   <!-- nút mở lại sau khi thu gọn: dán mép trái bản đồ -->
+   <button id="conHandle" onclick="toggleConsole()" aria-label="Mở bảng điều khiển">⚙️ Bảng điều khiển</button>
+
+   <!-- bản đồ luôn rộng tối đa: bảng nổi đè trên, không chiếm layout -->
+   <div id="right"><div id="map"></div>
+    <div id="map3d"></div>
+    <button type="button" class="map-btn float-fs" id="fsBtn" data-tip="Toàn màn hình" aria-label="Toàn màn hình" onclick="toggleFull()">⛶&nbsp;Toàn màn hình</button>
+    <!-- chú giải nổi: map.js (drawLegend) điền nội dung theo chỉ số đang xem -->
+    <div id="mapLegend" role="region" aria-label="Chú giải bản đồ" aria-live="polite"></div>
+   </div>
+  </section>
+
+  <!-- ===== 2. BẢNG THỐNG KÊ (Thành viên + Admin) ===== -->
+  <section id="v-stats" class="view"><div class="pg pg-stats">
+   <div class="tx-hero">
+    <div class="tx-id">
+     <h2>Bảng thống kê</h2>
+     <div class="tx-sub">Landsat 8/9 · mùa khô T12–T4</div>
+    </div>
+    <div class="tx-pick">
+     <label>Năm (mùa khô)<select id="sy"></select></label>
+     <button class="b btn-flush" onclick="drawStats()">Tính thống kê</button>
+    </div>
+   </div>
+   <div class="seg wrap seg-stats" id="sseg"><button data-t="desc" class="on" onclick="setS('desc')">Mô tả cơ bản</button><button data-t="spa" onclick="setS('spa')">Không gian</button><button data-t="tim" onclick="setS('tim')">Thời gian</button><button data-t="cor" onclick="setS('cor')">Tương quan</button><button data-t="cls" onclick="setS('cls')">Theo lớp phủ</button></div>
+   <div class="msg tx-status" id="smsg3"></div><div id="sdesc" class="tx-lead"></div><div id="sw" class="tx-out"></div></div></section>
+
+  <!-- ===== 3. CHUỖI THỜI GIAN (Khách và Admin đều xem được) ===== -->
+  <section id="v-series" class="view"><div class="pg pg-stats">
+   <div class="tx-hero">
+    <div class="tx-id">
+     <h2>Chuỗi thời gian</h2>
+     <div class="tx-sub">Diễn biến trung bình LST · NDVI · TVDI qua các mùa khô và trong từng tháng</div>
+    </div>
+   </div>
+   <div class="seg wrap seg-stats">
+    <button id="mY" class="on" onclick="setMode('year')">Theo mùa khô (năm)</button>
+    <button id="mM" onclick="setMode('month')">Theo tháng</button>
+    <button id="mC" onclick="setMode('combo')">Kết hợp: cột NDVI + đường LST, TVDI</button>
+   </div>
+   <div class="msg tx-status" id="smsg2"></div>
+   <div class="tx-out">
+    <div class="tx-block"><h4 class="tx-t" id="seChartT">Biểu đồ chuỗi thời gian</h4>
+     <div class="tx-body"><div class="se-chart"><canvas id="chart"></canvas></div></div></div>
+    <div class="tx-block"><h4 class="tx-t" id="seTabT">Bảng số liệu theo mùa khô</h4>
+     <div class="tx-body"><div id="stw" class="tw"></div></div></div>
+    <div class="tx-lead">Mùa khô được tổng hợp từ T12 năm trước đến T4 nên giá trị theo mùa chính là giá trị của năm. Đường nét đứt là dự báo cơ sở (hồi quy tuyến tính trên chuỗi đã quét).</div></div></div></section>
+
+  <!-- ===== 4. TỰ ĐỘNG HÓA (chỉ Admin) ===== -->
+  <section id="v-auto" class="view"><div class="pg pg-stats">
+   <div class="tx-hero">
+    <div class="tx-id">
+     <h2>Tự động hóa</h2>
+     <div class="tx-sub">Tự kiểm tra ảnh Landsat mới → quét → chụp nhanh → đánh giá, theo chu kỳ cấu hình</div>
+    </div>
+   </div>
+   <div class="tx-out">
+
+   <div id="autoState" class="auto-state" role="status" aria-live="polite">Đang tải...</div>
+
+   <div class="tx-block">
+    <h4 class="tx-t">⚙️ Cấu hình tự quét</h4>
+    <div class="tx-body">
+     <label class="auto-switch">
+      <input type="checkbox" id="auOn"><span class="sw-ui" aria-hidden="true"></span>
+      <span>Bật tự động quét khi có ảnh Landsat mới</span>
+     </label>
+     <div class="au-fields">
+      <label>Kiểm tra mỗi (giờ)<input type="number" id="auH" value="12" min="1" max="168"></label>
+      <label>Mây tối đa mùa khô (%)<input type="number" id="auC" value="30" min="0" max="100"></label>
+      <label>Cửa sổ "hiện tại" (ngày)<input type="number" id="auW" value="60" min="15" max="180"></label>
+     </div>
+     <div class="au-actions">
+      <button class="b" onclick="auSave()">Lưu cấu hình</button>
+      <button class="b alt" onclick="auRun(false)">Kiểm tra ngay</button>
+      <button class="b alt" onclick="auRun(true)">Ép quét lại năm hiện tại</button>
+     </div>
+     <div class="msg" id="auMsg"></div>
+    </div>
+   </div>
+
+   <div class="tx-block">
+    <h4 class="tx-t">📌 Thông số hiện tại (chụp nhanh gần nhất)</h4>
+    <div class="tx-body"><div id="auNow"></div></div>
+   </div>
+
+   <div class="tx-block">
+    <h4 class="tx-t">🖼️ Ảnh thể hiện (ghép ảnh gần nhất)</h4>
+    <div class="tx-body">
+     <div id="auImgs" class="cards"></div>
+     <div class="au-vecrow">
+      <button class="tool" onclick="auVec('grid')">⬇ GeoJSON ô lưới (thông số hiện tại)</button>
+      <button class="tool" onclick="auVec('outline')">⬇ GeoJSON ranh giới</button>
+     </div>
+    </div>
+   </div>
+
+   <div class="tx-block">
+    <h4 class="tx-t">📈 So sánh số liệu theo chuỗi thời gian</h4>
+    <div class="tx-body">
+     <div class="seg wrap seg-stats au-mode">
+      <button id="aY" class="on" onclick="auMode('year')">Theo mùa khô (năm)</button>
+      <button id="aM" onclick="auMode('month')">Theo tháng</button>
+      <button id="aC" onclick="auMode('combo')">Kết hợp: cột NDVI + đường LST, TVDI</button>
+     </div>
+     <div class="au-charts"><canvas id="auChart"></canvas></div>
+     <div id="auSer" class="tw mt-12"></div>
+     <div class="hint">Điểm cuối "Hiện tại" là ghép ảnh gần nhất, không cùng mùa khô nên Δ so với kỳ trước chỉ để tham khảo.</div>
+    </div>
+   </div>
+
+   <div class="tx-block">
+    <h4 class="tx-t">🧮 Phân tích &amp; đánh giá tự động</h4>
+    <div class="tx-body">
+     <div class="au-anarow">
+      <label>Năm xem xét<select id="auAnY" onchange="drawAna(AU_ANA)"></select></label>
+      <button class="tool" onclick="csv('danh_gia_tu_dong.csv',ANAC,anaRows)">⬇ Tải CSV</button>
+     </div>
+     <div id="auAnSum"></div><div id="auAnW"></div>
+    </div>
+   </div>
+
+   <div class="tx-block">
+    <h4 class="tx-t">📜 Nhật ký &amp; phân tích tự động</h4>
+    <div class="tx-body"><div id="auLog" class="tw"></div></div>
+   </div>
+
+   <div class="tx-block">
+    <h4 class="tx-t">🕘 Lịch sử chụp nhanh</h4>
+    <div class="tx-body"><div id="auSnap" class="tw"></div></div>
+   </div>
+
+   <div class="tx-lead">Thông số hiện tại là ghép ảnh vài tuần gần nhất (mây scene &lt; 60%, pixel mây vẫn bị che bằng QA). TVDI ngoài mùa khô chỉ mang tính tham khảo. Số liệu năm (mùa khô T12–T4) chỉ đổi khi có ảnh mới trong khoảng đó. Phân tích đầy đủ ở Công cụ › Phân tích &amp; đánh giá.</div>
+  </div></div></section>
+
+  <!-- ===== 4b. QUẢN LÝ NGƯỜI DÙNG (chỉ Admin): duyệt tài khoản đăng ký ===== -->
+  <section id="v-users" class="view"><div class="pg pg-stats">
+   <div class="tx-hero">
+    <div class="tx-id">
+     <h2>Quản lý người dùng</h2>
+     <div class="tx-sub">Duyệt tài khoản đăng ký · khóa / mở khóa · đặt lại mật khẩu</div>
+    </div>
+   </div>
+   <div class="seg wrap seg-stats" id="usSeg">
+    <button data-s="CHO_DUYET" data-l="Chờ duyệt" class="on" onclick="usSet('CHO_DUYET')">Chờ duyệt</button>
+    <button data-s="DA_DUYET" data-l="Đã duyệt" onclick="usSet('DA_DUYET')">Đã duyệt</button>
+    <button data-s="TU_CHOI" data-l="Từ chối" onclick="usSet('TU_CHOI')">Từ chối</button>
+    <button data-s="KHOA" data-l="Đã khóa" onclick="usSet('KHOA')">Đã khóa</button>
+    <button data-s="" data-l="Tất cả" onclick="usSet('')">Tất cả</button>
+   </div>
+   <div class="msg tx-status" id="usMsg"></div>
+   <div class="tx-out">
+    <div class="tx-block"><h4 class="tx-t">Danh sách tài khoản</h4>
+     <div class="tx-body"><div id="usW" class="tw"></div></div></div>
+   </div>
+  </div></section>
+
+  <!-- ===== 5. CÔNG CỤ (Thành viên + Admin) ===== -->
+  <section id="v-tools" class="view">
+   <div class="to-hero">
+    <h2>Công cụ phân tích</h2>
+    <div class="tx-sub">Biểu đồ so sánh · kiểm chứng &amp; dự báo · xuất dữ liệu · lịch sử quét · đánh giá tự động</div>
+   </div>
+   <div class="toolbar"><div class="seg wrap seg-stats" id="toolseg">
+   <button data-t="charts" class="on" onclick="setTool('charts')">Biểu đồ so sánh</button>
+   <button data-t="valid" onclick="setTool('valid')">Kiểm chứng &amp; dự báo</button>
+   <button data-t="export" onclick="setTool('export')">Dữ liệu &amp; xuất file</button>
+   <button data-t="hist" onclick="setTool('hist')">Lịch sử &amp; ảnh</button>
+   <button data-t="ana" onclick="setTool('ana')">Phân tích &amp; đánh giá</button></div></div>
+  <div class="tool-pane on" id="tp-charts"><div class="pg">
+  <div class="row row-chart"><label>Loại biểu đồ<select id="ct"><option value="col">Cột – so sánh khu vực</option><option value="sca">Phân tán NDVI–LST (màu = TVDI)</option><option value="box">Hộp (boxplot)</option><option value="bub">Bong bóng NDVI–LST–TVDI</option><option value="rad">Radar 3 chỉ số</option><option value="his">Histogram phân bố</option><option value="tri">Tam giác TVDI (Ts–NDVI)</option></select></label>
+   <label>Năm<select id="cy"></select></label><label>Chỉ số (hộp/histogram)<select id="ci"><option>LST</option><option>NDVI</option><option>TVDI</option></select></label><button class="b btn-flush" onclick="drawLab()">Vẽ biểu đồ</button></div>
+<div class="msg" id="cmsg2"></div><div class="msg msg-desc" id="cdesc"></div><div id="cw"></div></div></div>
+  
+  <!-- Pane kiểm chứng: đủ các id mà series.js (valid / validSeries / vCanvases) cần -->
+  <div class="tool-pane" id="tp-valid"><div class="doc">
+  <h2>Đối chiếu với dữ liệu độc lập trên GEE</h2>
+   <div class="row row-chart">
+   <label>Năm (mùa khô)<select id="vy"></select></label>
+   <button class="b btn-flush" id="vbtn" onclick="valid(true)">Đối chiếu theo pixel</button>
+   <button class="b alt btn-flush" id="vbtn2" onclick="validSeries()">Đối chiếu chuỗi năm</button>
+  </div>
+  <div class="row row-chart">
+   <button class="b btn-flush" id="vbtn3" onclick="validAll()">Đối chiếu toàn bộ (bước 1 + 2, mọi năm)</button>
+  </div>
+  <div class="msg" id="vmsg"></div>
+  <div id="vtab" class="tw"></div>
+   <div id="vsc" style="display:flex;flex-wrap:wrap;gap:16px;margin-top:12px"></div>
+  <div id="vtab2" class="tw mt-12"></div>
+ <p class="note-sm">Landsat được đối chiếu với các bộ dữ liệu độc lập trên GEE: MODIS MOD11A1 (LST), MODIS MOD13Q1 (NDVI), ERA5-Land (độ ẩm đất) và CHIRPS (mưa) cho TVDI. Đối chiếu này không thay thế đo đạc thực địa.</p>
+  <h2>Dự báo cơ sở 3 năm tới</h2><div id="ftab" class="tw"></div>
+  <p class="note-sm">Hồi quy tuyến tính theo năm (± 1,96 × sai số dư) trên chính chuỗi đã quét.</p></div></div>
+
+  <div class="tool-pane" id="tp-export"><div class="doc"><h2>Dữ liệu &amp; xuất file</h2>
+  <div class="row row-narrow"><label>Chỉ số<select id="ei"><option>LST</option><option>NDVI</option><option>TVDI</option></select></label><label>Năm<select id="ey"></select></label></div>
+  <div class="cards">
+    <div><b>Bản đồ bố cục (kiểu ArcGIS)</b><br><span class="card-desc">Có tiêu đề, lưới tọa độ, la bàn, thước tỷ lệ, chú giải. Dùng chỉ số và năm đã chọn ở trên.</span>
+ <label>Vùng<select id="ereg"><option value="all">Toàn bộ TP.HCM</option><option value="TP.HCM">Có nhãn ranh phường/xã</option></select></label>
+ <label><input type="checkbox" id="ecls" checked> Phân loại theo mức độ</label>
+ <button onclick="exCarto('png')">Tải PNG</button><button onclick="exCarto('pdf')">Tải PDF</button></div>
+   <div><b>Raster GeoTIFF</b><br><span class="card-desc">Chỉ số và năm đã chọn, 120 m, EPSG:4326 (tải về dạng .zip)</span><button onclick="exTif()">Tạo &amp; tải GeoTIFF</button></div>
+   <div><b>Vector ranh giới</b><br><span class="card-desc">GeoJSON ranh giới TP.HCM (cần bấm “Hiển thị bản đồ” ít nhất một lần)</span><button onclick="exVec()">Tải GeoJSON</button></div>
+   <div><b>CSV thống kê</b><br><span class="card-desc">Chuỗi theo năm hoặc theo tháng</span><button onclick="exCsv('year')">CSV theo năm</button><button onclick="exCsv('month')">CSV theo tháng</button></div>
+   <div><b>Metadata ảnh</b><br><span class="card-desc">Danh sách cảnh Landsat của năm đã chọn</span><button onclick="exCsv('img')">CSV metadata</button></div>
+   <div class="admin-only"><b>Báo cáo tổng hợp</b><br><span class="card-desc">Báo cáo tổng hợp theo năm (chỉ Admin)</span><a href="/api/report"><button>Xuất báo cáo CSV</button></a></div></div>
+  <div class="msg" id="exmsg"></div></div></div>
+  <div class="tool-pane" id="tp-hist"><div class="pg">
+  <label class="field-wide">Lượt quét (chọn để tra ngược kết quả cũ)<select id="runSel" onchange="showRun()"></select></label>
+  <div class="msg" id="runInfo"></div>
+   <div class="seg wrap seg-stats" id="hseg"><button data-t="sum" class="on" onclick="setH('sum')">Bảng số liệu</button><button data-t="coef" onclick="setH('coef')">Hệ số tính toán</button>
+   <button data-t="reg" onclick="setH('reg')">Vùng &amp; màu</button><button data-t="par" onclick="setH('par')">Thông số kỹ thuật</button><button data-t="img" onclick="setH('img')">Ảnh bản đồ</button></div>
+  <div class="row" id="hfil"><label>Năm<select id="hy" onchange="showRun()"></select></label><label>Chỉ số<select id="hi" onchange="showRun()"><option value="">Tất cả</option><option>LST</option><option>NDVI</option><option>TVDI</option></select></label></div>
+  <div id="hw" class="tw mt-8"></div></div></div>
+  <div class="tool-pane" id="tp-ana"><div class="pg">
+  <div class="row row-stat"><label>Năm xem xét<select id="anY" onchange="drawAna()"></select></label>
+  <button class="b btn-flush" id="anBtn" onclick="reAna()">Phân tích lại</button>
+  <button class="b alt btn-flush" onclick="csv('danh_gia_'+$('anY').value+'.csv',ANAC,anaRows)">Tải CSV</button></div>
+ <div class="msg" id="anmsg"></div>
+ <div id="ansum"></div><div id="anw" class="tw mt-8"></div>
+ <div class="msg msg-muted">Đánh giá dựa trên chuỗi mùa khô đã quét (Mann–Kendall, độ lệch chuẩn, ngưỡng phân cấp mức độ) và bản đồ đang hiển thị. Đây là đánh giá hỗ trợ, không thay thế đo đạc thực địa.</div>
+</div></div>
+ </section>
+
+ </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<!-- thứ tự nạp quan trọng: core đầu tiên, auth ngay sau core, main cuối cùng; map3d.js sau map.js -->
+<script src="/static/js/core.js?v=2"></script>
+<script src="/static/js/auth.js?v=3"></script>
+<script src="/static/js/nav.js?v=6"></script>
+<script src="/static/js/map.js?v=7"></script>
+<script src="/static/js/map3d.js?v=3"></script>
+<script src="/static/js/tables.js?v=5"></script>
+<script src="/static/js/scan.js?v=2"></script>
+<script src="/static/js/series.js?v=4"></script>
+<script src="/static/js/analysis.js?v=2"></script>
+<script src="/static/js/stats.js?v=2"></script>
+<script src="/static/js/charts.js?v=2"></script>
+<script src="/static/js/export.js?v=1"></script>
+<script src="/static/js/history.js?v=2"></script>
+<script src="/static/js/auto.js?v=3"></script>
+<script src="/static/js/users.js?v=1"></script>
+<script src="/static/js/main.js?v=7"></script>
+</body></html>

@@ -99,7 +99,7 @@ def extract(start, end, cloud=30, progress=lambda msg: None):
     n_rows, errors = 0, []
     try:
         progress("Đang xác định biên khô/ướt gộp nhiều năm...")
-        pooled = pooled_edges(range(start, end + 1), cloud)
+        pooled = g.pooled_edges(cloud)
         with engine.begin() as c:
             c.execute(text("INSERT INTO ML_BienGop(ma_chay,a,b,ts_min,so_khoang,nam_tu,nam_den) VALUES(:r,:a,:b,:t,:k,:y0,:y1)"),
                       dict(r=run, a=pooled["a"], b=pooled["b"], t=pooled["tmin"], k=pooled["bins"],

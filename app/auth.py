@@ -23,7 +23,7 @@ SAFE = ("GET", "HEAD", "OPTIONS")
 
 USER_GET = ("/api/map", "/api/classes", "/api/timeseries", "/api/monthly", "/api/scan/status")
 MEMBER_GET = ("/api/stats/", "/api/charts/", "/api/images", "/api/image/", "/api/history", "/api/run",
-              "/api/geotiff", "/api/cartomap")
+              "/api/geotiff", "/api/cartomap", "/api/ml/")
 
 STATUS = ("CHO_DUYET", "DA_DUYET", "TU_CHOI", "KHOA")
 USER_RE = re.compile(r"^[A-Za-z0-9_.]{4,30}$")

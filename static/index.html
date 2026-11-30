@@ -315,7 +315,7 @@
      <div class="tx-body"><div class="se-chart"><canvas id="chart"></canvas></div></div></div>
     <div class="tx-block"><h4 class="tx-t" id="seTabT">Bảng số liệu theo mùa khô</h4>
      <div class="tx-body"><div id="stw" class="tw"></div></div></div>
-    <div class="tx-lead">Mùa khô được tổng hợp từ T12 năm trước đến T4 nên giá trị theo mùa chính là giá trị của năm. Đường nét đứt là dự báo cơ sở (hồi quy tuyến tính trên chuỗi đã quét).</div></div></div></section>
+    <div class="tx-lead">Mùa khô được tổng hợp từ T12 năm trước đến T4 nên giá trị theo mùa chính là giá trị của năm. TVDI trong chuỗi dùng biên khô/ướt gộp 2016–2025 nên so sánh được giữa các năm; bản đồ từng năm dùng biên riêng của năm đó. Đường nét đứt là dự báo cơ sở (hồi quy tuyến tính trên chuỗi đã quét).</div></div></div></section>
 
   <!-- ===== 4. TỰ ĐỘNG HÓA (chỉ Admin) ===== -->
   <section id="v-auto" class="view"><div class="pg pg-stats">
@@ -437,7 +437,8 @@
    <button data-t="valid" onclick="setTool('valid')">Kiểm chứng &amp; dự báo</button>
    <button data-t="export" onclick="setTool('export')">Dữ liệu &amp; xuất file</button>
    <button data-t="hist" onclick="setTool('hist')">Lịch sử &amp; ảnh</button>
-   <button data-t="ana" onclick="setTool('ana')">Phân tích &amp; đánh giá</button></div></div>
+   <button data-t="ana" onclick="setTool('ana')">Phân tích &amp; đánh giá</button>
+   <button data-t="ml" onclick="setTool('ml')">Học máy</button></div></div>
   <div class="tool-pane on" id="tp-charts"><div class="pg">
   <div class="row row-chart"><label>Loại biểu đồ<select id="ct"><option value="col">Cột – so sánh khu vực</option><option value="sca">Phân tán NDVI–LST (màu = TVDI)</option><option value="box">Hộp (boxplot)</option><option value="bub">Bong bóng NDVI–LST–TVDI</option><option value="rad">Radar 3 chỉ số</option><option value="his">Histogram phân bố</option><option value="tri">Tam giác TVDI (Ts–NDVI)</option></select></label>
    <label>Năm<select id="cy"></select></label><label>Chỉ số (hộp/histogram)<select id="ci"><option>LST</option><option>NDVI</option><option>TVDI</option></select></label><button class="b btn-flush" onclick="drawLab()">Vẽ biểu đồ</button></div>
@@ -490,7 +491,23 @@
  <div id="ansum"></div><div id="anw" class="tw mt-8"></div>
  <div class="msg msg-muted">Đánh giá dựa trên chuỗi mùa khô đã quét (Mann–Kendall, độ lệch chuẩn, ngưỡng phân cấp mức độ) và bản đồ đang hiển thị. Đây là đánh giá hỗ trợ, không thay thế đo đạc thực địa.</div>
 </div></div>
- </section>
+   <div class="tool-pane" id="tp-ml"><div class="pg">
+   <div class="seg wrap seg-stats" id="mlseg">
+    <button data-t="trend" class="on" onclick="setMl('trend')">Xu hướng</button>
+    <button data-t="cum" onclick="setMl('cum')">Phân cụm</button>
+    <button data-t="nong" onclick="setMl('nong')">Điểm nóng bền vững</button>
+    <button data-t="dq" onclick="setMl('dq')">Yếu tố chi phối</button>
+    <button data-t="tq" onclick="setMl('tq')">Tương quan</button>
+    <button data-t="bt" onclick="setMl('bt')">Bất thường</button></div>
+   <div class="row row-stat">
+    <label id="mlIdxL">Chỉ số<select id="mlIdx" onchange="drawMl()"><option value="lst">LST</option><option value="ndvi">NDVI</option><option value="tvdi_gop">TVDI (biên gộp)</option><option value="ndbi">NDBI</option><option value="built">Tỷ lệ xây dựng</option></select></label>
+    <label id="mlYrL" style="display:none">Năm<select id="mlYr" onchange="drawMl()"></select></label>
+    <button class="b alt btn-flush" id="mlPaint" onclick="mlPaint()" style="display:none">Tô lên bản đồ</button></div>
+   <div class="msg" id="mlmsg"></div><div class="msg msg-desc" id="mlDesc"></div>
+   <div id="mlSum" class="ana-sum" style="display:none"></div>
+   <div id="mlw" class="tw mt-8" style="max-height:65vh"></div>
+  </div></div>
+</section>
 
  </main>
 </div>
@@ -501,7 +518,7 @@
 <!-- thứ tự nạp quan trọng: core đầu tiên, auth ngay sau core, main cuối cùng; map3d.js sau map.js -->
 <script src="/static/js/core.js?v=2"></script>
 <script src="/static/js/auth.js?v=3"></script>
-<script src="/static/js/nav.js?v=6"></script>
+<script src="/static/js/nav.js?v=7"></script>
 <script src="/static/js/map.js?v=7"></script>
 <script src="/static/js/map3d.js?v=3"></script>
 <script src="/static/js/tables.js?v=5"></script>
@@ -514,5 +531,6 @@
 <script src="/static/js/history.js?v=2"></script>
 <script src="/static/js/auto.js?v=3"></script>
 <script src="/static/js/users.js?v=1"></script>
+<script src="/static/js/ml.js?v=1"></script>
 <script src="/static/js/main.js?v=7"></script>
 </body></html>
