@@ -13,8 +13,18 @@ function init3D(){
     sat:{type:'raster',tiles:[ESRI_IMG],tileSize:256,maxzoom:18,attribution:'Tiles © Esri'},
     dem:{type:'raster-dem',tiles:[DEM_URL],encoding:'terrarium',tileSize:256,maxzoom:14,attribution:'Terrain: Mapzen/AWS'}},
    layers:[{id:'sat',type:'raster',source:'sat'}]}});
-  m3.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'topright');   // phải trên: bảng điều khiển hợp nhất đã che góc trái
- m3.on('load',()=>{ready3=true;terrain3D();sync3D();});
+ m3.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');   // phải trên: bảng điều khiển hợp nhất đã che góc trái
+
+ /* khởi động khi style sẵn sàng (không chờ toàn bộ tile/địa hình như sự kiện 'load'); chỉ chạy 1 lần */
+ const boot=()=>{
+  if(ready3)return;
+  ready3=true;
+  try{terrain3D();}catch(err){console.error('terrain3D:',err);}
+  sync3D();
+ };
+ if(m3.isStyleLoaded())boot();else m3.once('style.load',boot);
+ m3.on('load',boot);                       // phòng khi style.load đã qua
+
  /* bấm cột nổi để xem số liệu (kiểm tra lớp 'ext' đã có chưa để không báo lỗi) */
  m3.on('click',e=>{
   if(!m3.getLayer('ext'))return;
@@ -30,11 +40,13 @@ function init3D(){
  /* độ trong suốt dùng chung với thanh trượt #op của bản đồ 2D */
  const op=$('op');
  if(op)op.addEventListener('input',()=>{if(m3.getLayer('gee'))m3.setPaintProperty('gee','raster-opacity',opacityNow());});
+ m3.on('error',e=>console.error('MapLibre:',e.error||e));
 }
 
 function terrain3D(){
  if(!ready3)return;
- m3.setTerrain({source:'dem',exaggeration:parseFloat($('x3').value)||1.5});
+ try{m3.setTerrain({source:'dem',exaggeration:parseFloat($('x3').value)||1.5});}
+ catch(e){console.error('Terrain lỗi, tắt địa hình:',e);m3.setTerrain(null);}
 }
 
 /* chuyển đổi 2D <-> 3D, giữ vị trí nhìn.
@@ -70,32 +82,66 @@ function ext3D(gj,getV){
  return {type:'FeatureCollection',features:out};
 }
 
+/* ranh giới dạng "tường" mỏng nổi lên trên cột (lớp line bị cột nổi che khi có địa hình).
+   Mỗi đoạn ranh giới -> 1 hình chữ nhật hẹp (~w độ) được đùn cao h mét. */
+function wall3D(gj,h,w){
+ const out=[];
+ for(const ring of outlineRings(gj)){                     // outlineRings trả [lat,lng]
+  for(let i=0;i<ring.length-1;i++){
+   const a=ring[i],b=ring[i+1],dy=b[0]-a[0],dx=b[1]-a[1],len=Math.hypot(dx,dy);
+   if(!len)continue;
+   const nx=-dy/len*w,ny=dx/len*w;
+   out.push({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[
+    [a[1]+nx,a[0]+ny],[b[1]+nx,b[0]+ny],[b[1]-nx,b[0]-ny],[a[1]-nx,a[0]-ny],[a[1]+nx,a[0]+ny]]]}});
+  }
+ }
+ return {type:'FeatureCollection',features:out};
+}
+
 function setSrc(id,data){const s=m3.getSource(id);s?s.setData(data):m3.addSource(id,{type:'geojson',data});}
 
-/* đồng bộ dữ liệu 2D -> 3D (gọi sau "Hiển thị bản đồ", sau khi tải xong phường/xã, hoặc khi đổi tuỳ chọn) */
+/* đồng bộ dữ liệu 2D -> 3D (gọi sau "Hiển thị bản đồ", sau khi tải xong phường/xã, hoặc khi đổi tuỳ chọn).
+   Mỗi lớp được bọc riêng (step): một lớp lỗi chỉ báo trong Console, không làm mất các lớp còn lại. */
 function sync3D(){
  if(!is3D||!m3||!ready3||!curVis)return;
+ const step=(name,fn)=>{try{fn();}catch(err){console.error('sync3D › '+name+':',err);}};
+
  /* 1) lớp màu chỉ số từ GEE (URL đổi theo năm/chỉ số nên dựng lại) */
- if(m3.getLayer('gee'))m3.removeLayer('gee');
- if(m3.getSource('gee'))m3.removeSource('gee');
- if(lastTile){
-  m3.addSource('gee',{type:'raster',tiles:[lastTile],tileSize:256});
-  m3.addLayer({id:'gee',type:'raster',source:'gee',paint:{'raster-opacity':opacityNow()}});
- }
+ step('gee',()=>{
+  if(m3.getLayer('gee'))m3.removeLayer('gee');
+  if(m3.getSource('gee'))m3.removeSource('gee');
+  if(lastTile){
+   m3.addSource('gee',{type:'raster',tiles:[lastTile],tileSize:256});
+   m3.addLayer({id:'gee',type:'raster',source:'gee',paint:{'raster-opacity':opacityNow()}});
+  }
+ });
+
  /* 2) cột nổi */
- if(m3.getLayer('ext'))m3.removeLayer('ext');
- const u=$('u3').value;let data=null;
- if(u==='grid'&&lastGrid)data=ext3D(lastGrid,p=>p.mean);
- else if(u==='ward'&&geo)data=ext3D(geo.districts,p=>((p.stats||{})[curIdx]||{}).mean);
- if(data){
-  setSrc('extsrc',data);
-  m3.addLayer({id:'ext',type:'fill-extrusion',source:'extsrc',
-   paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.85}});
- }
+ step('ext',()=>{
+  if(m3.getLayer('ext'))m3.removeLayer('ext');
+  const u=$('u3').value;let data=null;
+  if(u==='grid'&&lastGrid)data=ext3D(lastGrid,p=>p.mean);
+  else if(u==='ward'&&geo)data=ext3D(geo.districts,p=>((p.stats||{})[curIdx]||{}).mean);
+  if(data){
+   setSrc('extsrc',data);
+   m3.addLayer({id:'ext',type:'fill-extrusion',source:'extsrc',
+    paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.85}});
+  }
+ });
+
  /* 3) ranh giới TP.HCM */
- if(m3.getLayer('outline'))m3.removeLayer('outline');
- if(lastOutline){
-  setSrc('outsrc',lastOutline);
-  m3.addLayer({id:'outline',type:'line',source:'outsrc',paint:{'line-color':'#d32f2f','line-width':2}});
- }
+ step('outline',()=>{
+  if(m3.getLayer('outline'))m3.removeLayer('outline');
+  if(lastOutline){
+   setSrc('outsrc',lastOutline);
+   m3.addLayer({id:'outline',type:'line',source:'outsrc',paint:{'line-color':'#d32f2f','line-width':2}});
+  }
+  if(m3.getLayer('wall'))m3.removeLayer('wall');
+  if(lastOutline){
+   const H=(parseFloat($('h3').value)||2500)+200;
+   setSrc('wallsrc',wall3D(lastOutline,H,0.0012));
+   m3.addLayer({id:'wall',type:'fill-extrusion',source:'wallsrc',
+    paint:{'fill-extrusion-color':'#d32f2f','fill-extrusion-height':H,'fill-extrusion-base':0,'fill-extrusion-opacity':.9}});
+  }
+ });
 }
