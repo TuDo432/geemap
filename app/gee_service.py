@@ -1,4 +1,4 @@
-import logging, os, time, urllib.request
+import logging, os, time, urllib.request, urllib.error
 from sqlalchemy import text
 from datetime import datetime, timezone
 import ee
@@ -97,12 +97,33 @@ def map_layer(index_code, year, cloud_max=30, classes=None):
 def _flat(c):
     return [c] if isinstance(c[0], (int, float)) else [p for x in c for p in _flat(x)]
 
+def _thumb(image, params, tries=5, timeout=240):
+    """Tạo URL thumbnail rồi tải về; gặp 429/5xx hoặc lỗi mạng thì chờ rồi thử lại (GEE hay trả 502 tạm thời)."""
+    last = None
+    for i in range(tries):
+        try:
+            url = image.getThumbURL(params)
+            with urllib.request.urlopen(url, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in (429, 500, 502, 503, 504):
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError, ee.EEException) as e:
+            msg = str(e).lower()
+            if isinstance(e, ee.EEException) and not any(s in msg for s in ("timed out", "502", "503", "504", "unavailable", "too many", "internal error")):
+                raise
+            last = e
+        log.warning("Thumbnail lỗi (%s), thử lại lần %d/%d", last, i + 1, tries)
+        time.sleep(4 * (2 ** i))          # 4, 8, 16, 32 giây
+    raise last
+
+
 def snapshot_png(index_code, year, cloud_max=30, classes=None, size=1024):
     """Ảnh PNG bản đồ (nền trong suốt ngoài ranh giới) dùng làm bằng chứng màu sắc."""
     show, vis = _show(year_data(year, cloud_max)["img"].select(index_code), index_code, classes)
-    url = show.visualize(**vis).getThumbURL({"region": OUTLINE.geometry().bounds(), "dimensions": size, "format": "png"})
-    with urllib.request.urlopen(url, timeout=180) as r:
-        data = r.read()
+    data = _thumb(show.visualize(**vis),
+                  {"region": OUTLINE.geometry().bounds(), "dimensions": size, "format": "png"})
     pts = _flat(outline()["features"][0]["geometry"]["coordinates"])
     bbox = ",".join(str(round(v, 5)) for v in (min(p[0] for p in pts), min(p[1] for p in pts),
                                                max(p[0] for p in pts), max(p[1] for p in pts)))
@@ -274,9 +295,9 @@ def recent_png(index_code, days=60, cloud_max=60, size=800):
     if index_code not in img.bandNames().getInfo():
         raise ValueError(f"Không có băng {index_code} (quá ít ảnh để xác định biên khô/ướt).")
     show, vis = _show(img.select(index_code), index_code, None)
-    url = show.visualize(**vis).getThumbURL({"region": OUTLINE.geometry().bounds(), "dimensions": size, "format": "png"})
-    with urllib.request.urlopen(url, timeout=180) as r:
-        return _put(key, r.read())
+    data = _thumb(show.visualize(**vis),
+                  {"region": OUTLINE.geometry().bounds(), "dimensions": size, "format": "png"})
+    return _put(key, data)
 
 def recent_grid(days=60, cloud_max=60):
     """Vector ô lưới + giá trị trung bình LST/NDVI/TVDI của ảnh ghép 'hiện tại'."""

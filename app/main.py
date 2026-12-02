@@ -162,18 +162,26 @@ def _save_regions(run_id, y, cloud):      # KetQua_Vung: số liệu + mức đ�
                       [dict(r=run_id, y=y, t=t, v=v, u=u) for t, v, u in he])
 
 def _save_images(run_id, y, cloud):       # Anh_KetQua: PNG liên tục (3 chỉ số) + PNG phân loại (LST, TVDI), lưu thẳng vào SQL
+    failed = []
     for idx in INDICES:
         for classify in ((False, True) if idx != "NDVI" else (False,)):
-            cls = _classes(idx) if classify else []
-            data, vis, bbox = g.snapshot_png(idx, y, cloud, [(k["lo"], k["hi"], k["color"]) for k in cls] or None)
-            w, h = struct.unpack(">II", data[16:24])
-            with engine.begin() as c:
-                c.execute(text("INSERT INTO Anh_KetQua(Ma_LuotQuet,Nam,Thang_Nam,Chi_So,Che_Do_HienThi,Gia_Tri_Min,Gia_Tri_Max,"
-                               "Bang_Mau_JSON,Rong_px,Cao_px,BBox,Dinh_Dang,DuongDan_File,NoiDung_Anh,Ma_Hash) "
-                               "VALUES(:r,:y,NULL,:i,:cd,:mn,:mx,:js,:w,:h,:bb,'PNG',NULL,:img,:hs)"),
-                          dict(r=run_id, y=y, i=idx, cd="Phân loại" if classify else "Liên tục", mn=vis["min"], mx=vis["max"],
-                               js=json.dumps({"vis": vis, "classes": cls}, ensure_ascii=False), w=w, h=h, bb=bbox,
-                               img=data, hs=hashlib.sha256(data).hexdigest()))
+            label = f"{idx}-{'phân loại' if classify else 'liên tục'}"
+            try:
+                cls = _classes(idx) if classify else []
+                data, vis, bbox = g.snapshot_png(idx, y, cloud, [(k["lo"], k["hi"], k["color"]) for k in cls] or None)
+                w, h = struct.unpack(">II", data[16:24])
+                with engine.begin() as c:
+                    c.execute(text("INSERT INTO Anh_KetQua(Ma_LuotQuet,Nam,Thang_Nam,Chi_So,Che_Do_HienThi,Gia_Tri_Min,Gia_Tri_Max,"
+                                   "Bang_Mau_JSON,Rong_px,Cao_px,BBox,Dinh_Dang,DuongDan_File,NoiDung_Anh,Ma_Hash) "
+                                   "VALUES(:r,:y,NULL,:i,:cd,:mn,:mx,:js,:w,:h,:bb,'PNG',NULL,:img,:hs)"),
+                              dict(r=run_id, y=y, i=idx, cd="Phân loại" if classify else "Liên tục", mn=vis["min"], mx=vis["max"],
+                                   js=json.dumps({"vis": vis, "classes": cls}, ensure_ascii=False), w=w, h=h, bb=bbox,
+                                   img=data, hs=hashlib.sha256(data).hexdigest()))
+            except Exception as e:
+                log.exception(f"Lỗi ảnh {label} năm {y}")
+                failed.append(f"{label}: {str(e)[:80]}")
+    if failed:
+        raise RuntimeError(f"{len(failed)} ảnh không lưu được ({'; '.join(failed)})")
 def _save_months(run_id, y, rows):        # theo tháng: bản mới nhất + KetQua_ThongKe (có Thang_Nam)
     ok = [r for r in rows if all(r["stats"][b]["mean"] is not None for b in INDICES)]
     legacy = [dict(ym=r["ym"], y=y, lst=round(r["stats"]["LST"]["mean"], 2), ndvi=round(r["stats"]["NDVI"]["mean"], 3),
